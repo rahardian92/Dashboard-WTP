@@ -1,0 +1,2216 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard WTP LAB 2026 - Monitoring Produksi</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f1f5f9;
+            color: #1e293b;
+            line-height: 1.5;
+        }
+        .navbar {
+            background-color: #0f172a;
+            color: #ffffff;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+        .nav-top {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 14px 24px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .brand-icon {
+            background-color: #2563eb;
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+        }
+        .brand h1 { font-size: 18px; font-weight: 700; letter-spacing: 0.5px; }
+        .brand p { font-size: 12px; color: #94a3b8; }
+        .sync-box {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background-color: #1e293b;
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+            font-size: 12px;
+        }
+        .pulse-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: #34d399;
+            display: inline-block;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(52, 211, 153, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+        }
+        .sync-text-muted { color: #cbd5e1; }
+        .sync-text-sub { color: #94a3b8; }
+        .sync-time { font-weight: 600; color: #ffffff; }
+        .countdown-time { font-family: monospace; color: #fbbf24; font-weight: 600; }
+        .btn-refresh {
+            margin-left: 8px;
+            background-color: #334155;
+            color: #ffffff;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            transition: background-color 0.2s;
+        }
+        .btn-refresh:hover { background-color: #2563eb; }
+        .nav-tabs {
+            background-color: rgba(30, 41, 59, 0.9);
+            border-top: 1px solid #334155;
+        }
+        .tabs-container {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 0 24px;
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+        }
+        .tab-btn {
+            background: none;
+            border: none;
+            border-bottom: 2px solid transparent;
+            padding: 12px 16px;
+            font-size: 14px;
+            font-weight: 500;
+            color: #94a3b8;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .tab-btn:hover { color: #e2e8f0; }
+        .tab-btn.active {
+            border-bottom-color: #3b82f6;
+            color: #60a5fa;
+            font-weight: 600;
+        }
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+        .error-banner {
+            display: none;
+            margin-bottom: 24px;
+            background-color: #fef2f2;
+            border-left: 4px solid #ef4444;
+            padding: 16px;
+            border-radius: 0 8px 8px 0;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        .error-banner.show { display: block; }
+        .error-title { font-size: 14px; font-weight: 700; color: #991b1b; }
+        .error-msg { font-size: 12px; color: #b91c1c; margin-top: 4px; }
+        .section-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .section-title { font-size: 20px; font-weight: 700; color: #1e293b; }
+        .section-subtitle { font-size: 13px; color: #64748b; }
+        .date-badge {
+            background-color: #dbeafe;
+            color: #1e40af;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 6px 14px;
+            border-radius: 9999px;
+            border: 1px solid #bfdbfe;
+        }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+            gap: 24px;
+        }
+        @media (max-width: 540px) {
+            .grid-2 { grid-template-columns: 1fr; }
+        }
+        .card {
+            background-color: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            border: 1px solid #e2e8f0;
+            overflow: hidden;
+        }
+        .card-header-blue {
+            background: linear-gradient(to right, #2563eb, #1d4ed8);
+            padding: 16px 20px;
+            color: #ffffff;
+        }
+        .card-header-teal {
+            background: linear-gradient(to right, #0d9488, #059669);
+            padding: 16px 20px;
+            color: #ffffff;
+        }
+        .card-tag {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            opacity: 0.85;
+            font-weight: 600;
+            display: block;
+        }
+        .card-title { font-size: 18px; font-weight: 700; margin-top: 2px; }
+        .card-body { padding: 20px; }
+        .metric-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            border-bottom: 1px solid #f1f5f9;
+            padding-bottom: 16px;
+            margin-bottom: 16px;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .metric-label { font-size: 12px; color: #64748b; margin-bottom: 4px; }
+        .metric-value { font-size: 30px; font-weight: 800; color: #0f172a; }
+        .metric-unit { font-size: 16px; font-weight: 500; color: #64748b; }
+        .dod-badge {
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 700;
+            background-color: #f1f5f9;
+            color: #475569;
+        }
+        .dod-up { background-color: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
+        .dod-down { background-color: #ffe4e6; color: #9f1239; border: 1px solid #fecdd3; }
+        .alerts-list { display: flex; flex-direction: column; gap: 10px; }
+        .alert-item {
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            background-color: #f8fafc;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+        .alert-title { font-weight: 700; color: #1e293b; display: block; margin-bottom: 2px; }
+        .alert-up { background-color: #ecfdf5; border-color: #a7f3d0; color: #064e3b; }
+        .alert-down { background-color: #fff1f2; border-color: #fecdd3; color: #881337; }
+        .alert-warn { background-color: #fffbeb; border-color: #fcd34d; color: #78350f; }
+        .alert-orange { background-color: #fff7ed; border-color: #fdba74; color: #7c2d12; }
+        .alert-purple { background-color: #faf5ff; border-color: #d8b4fe; color: #581c87; }
+        .alert-red { background-color: #fef2f2; border-color: #fca5a5; color: #7f1d1d; }
+
+        /* Chart Section Styling */
+        .chart-section {
+            margin-top: 28px;
+            background-color: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            border: 1px solid #e2e8f0;
+            padding: 24px;
+        }
+        .chart-top-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            padding-bottom: 18px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .segmented-group {
+            display: inline-flex;
+            background-color: #f1f5f9;
+            padding: 4px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+        }
+        .seg-btn {
+            border: none;
+            background: transparent;
+            padding: 7px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #64748b;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .seg-btn:hover { color: #0f172a; }
+        .seg-btn.active-blue {
+            background-color: #2563eb;
+            color: #ffffff;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+        .seg-btn.active-teal {
+            background-color: #0d9488;
+            color: #ffffff;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+        .seg-btn.active-dark {
+            background-color: #0f172a;
+            color: #ffffff;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+        .controls-panel {
+            margin-top: 16px;
+            padding: 14px 16px;
+            background-color: #f8fafc;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+        .filter-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+        }
+        .control-label {
+            font-size: 12px;
+            font-weight: 700;
+            color: #475569;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+        .input-control {
+            padding: 6px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 13px;
+            color: #1e293b;
+            background-color: #ffffff;
+        }
+        .btn-apply {
+            background-color: #2563eb;
+            color: #ffffff;
+            border: none;
+            padding: 7px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-apply:hover { background-color: #1d4ed8; }
+        .hidden { display: none !important; }
+        
+        .chart-summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-top: 18px;
+        }
+        .summary-pill {
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 10px 14px;
+        }
+        .summary-pill-label { font-size: 11px; color: #64748b; font-weight: 600; }
+        .summary-pill-val { font-size: 16px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+        .summary-pill-sub { font-size: 11px; color: #64748b; margin-top: 1px; }
+
+        .canvas-wrapper {
+            position: relative;
+            height: 370px;
+            width: 100%;
+            margin-top: 20px;
+        }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+            gap: 20px;
+        }
+        @media (max-width: 440px) {
+            .grid-2 { grid-template-columns: 1fr; }
+        }
+               .container { max-width: 1440px; }
+        .grid-4 {
+            display: grid !important;
+            grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+            gap: 14px;
+            align-items: stretch;
+        }
+        @media (max-width: 960px) {
+            .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+        }
+        @media (max-width: 560px) {
+            .grid-4 { grid-template-columns: 1fr !important; }
+        }
+        .grid-4 .card-header-blue,
+        .grid-4 .card-header-teal,
+        .grid-4 .card-header-indigo,
+        .grid-4 .card-header-cyan { padding: 12px 14px; }
+        .grid-4 .card-title { font-size: 14.5px; }
+        .grid-4 .card-body { padding: 14px; }
+        .grid-4 .metric-value { font-size: 22px; }
+        .grid-4 .ro-kpi-box,
+        .grid-4 .stock-box { padding: 9px 10px; }
+        .grid-4 .ro-kpi-val { font-size: 18px; }
+        .grid-4 .stock-val { font-size: 15px; }
+        .grid-4 .alert-item { padding: 9px 10px; font-size: 11.5px; }
+
+        .card-header-indigo {
+            background: linear-gradient(to right, #4f46e5, #4338ca);
+            padding: 16px 20px;
+            color: #ffffff;
+        }
+        .ro-split-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+        .ro-kpi-box {
+            padding: 14px;
+            border-radius: 10px;
+            border: 1.5px solid #e2e8f0;
+            background-color: #f8fafc;
+        }
+        .ro-kpi-box.status-green { background-color: #ecfdf5; border-color: #34d399; }
+        .ro-kpi-box.status-yellow { background-color: #fefce8; border-color: #facc15; }
+        .ro-kpi-header { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+        .ro-kpi-name { font-size: 12px; font-weight: 700; color: #334155; }
+        .ro-status-pill { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 9999px; text-transform: uppercase; }
+        .pill-green { background-color: #10b981; color: #ffffff; }
+        .pill-yellow { background-color: #eab308; color: #ffffff; }
+        .ro-kpi-val { font-size: 26px; font-weight: 800; line-height: 1.15; color: #0f172a; }
+        .ro-kpi-box.status-green .ro-kpi-val { color: #065f46; }
+        .ro-kpi-box.status-yellow .ro-kpi-val { color: #854d0e; }
+        .ro-kpi-target { font-size: 11px; color: #64748b; margin-top: 4px; font-weight: 600; }
+        .card-header-cyan {
+            background: linear-gradient(to right, #0284c7, #0369a1);
+            padding: 16px 20px;
+            color: #ffffff;
+        }
+        .stock-group-title {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #475569;
+            margin-bottom: 6px;
+        }
+        .stock-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .stock-box {
+            padding: 11px 12px;
+            border-radius: 10px;
+            border: 1.5px solid #e2e8f0;
+            background-color: #f8fafc;
+        }
+        .stock-box.stk-green { background-color: #ecfdf5; border-color: #34d399; }
+        .stock-box.stk-yellow { background-color: #fefce8; border-color: #facc15; }
+        .stock-box.stk-red { background-color: #fef2f2; border-color: #f87171; }
+        .stock-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+        .stock-name { font-size: 12px; font-weight: 700; color: #334155; }
+        .stock-pct { font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 9999px; color: #fff; background: #94a3b8; }
+        .stk-green .stock-pct { background: #10b981; }
+        .stk-yellow .stock-pct { background: #eab308; }
+        .stk-red .stock-pct { background: #ef4444; }
+        .stock-val { font-size: 20px; font-weight: 800; color: #0f172a; line-height: 1.2; }
+        .stk-green .stock-val { color: #065f46; }
+        .stk-yellow .stock-val { color: #854d0e; }
+        .stk-red .stock-val { color: #991b1b; }
+        .stock-cap { font-size: 11px; color: #64748b; margin-top: 2px; }
+        /* CSS Khusus Tab 2: Stok Bahan Kimia */
+        .card-header-rose { background: linear-gradient(135deg, #be123c, #e11d48); color: #ffffff; padding: 12px 14px; }
+        .chem-list { display: flex; flex-direction: column; gap: 8px; }
+        .chem-row {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 8px 10px; background: #f8fafc; border: 1px solid #e2e8f0;
+            border-radius: 8px; gap: 8px;
+        }
+        .chem-name { font-size: 12.5px; font-weight: 600; color: #1e293b; line-height: 1.3; }
+        .chem-sub { font-size: 10.5px; color: #64748b; margin-top: 2px; }
+        .chem-val-wrap { text-align: right; flex-shrink: 0; }
+        .chem-stock-num { font-size: 13.5px; font-weight: 700; color: #0f172a; }
+        .hop-badge {
+            display: inline-block; margin-top: 3px; padding: 2px 7px;
+            border-radius: 999px; font-size: 10.5px; font-weight: 700;
+        }
+        .hop-safe { background: #dcfce7; color: #15803d; }
+        .hop-warn { background: #fef9c3; color: #a16207; }
+        .hop-crit { background: #fee2e2; color: #b91c1c; }
+        .hop-neutral { background: #e2e8f0; color: #475569; }
+        .warn-row-crit { background: #fef2f2; border-color: #fecaca; }
+        .warn-row-warn { background: #fefce8; border-color: #fef08a; }
+        /* CSS Khusus Tab 2: Stok Bahan Kimia */
+        .card-header-rose { background: linear-gradient(135deg, #be123c, #e11d48); color: #ffffff; padding: 12px 14px; }
+        .chem-list { display: flex; flex-direction: column; gap: 8px; }
+        .chem-row {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 8px 10px; background: #f8fafc; border: 1px solid #e2e8f0;
+            border-radius: 8px; gap: 8px;
+        }
+        .chem-name { font-size: 12.5px; font-weight: 600; color: #1e293b; line-height: 1.3; }
+        .chem-sub { font-size: 10.5px; color: #64748b; margin-top: 2px; }
+        .chem-val-wrap { text-align: right; flex-shrink: 0; }
+        .chem-stock-num { font-size: 13.5px; font-weight: 700; color: #0f172a; }
+        .hop-badge {
+            display: inline-block; margin-top: 3px; padding: 2px 7px;
+            border-radius: 999px; font-size: 10.5px; font-weight: 700;
+        }
+        .hop-safe { background: #dcfce7; color: #15803d; }
+        .hop-warn { background: #fef9c3; color: #a16207; }
+        .hop-crit { background: #fee2e2; color: #b91c1c; }
+        .hop-neutral { background: #e2e8f0; color: #475569; }
+        .warn-row-crit { background: #fef2f2; border-color: #fecaca; }
+        .warn-row-warn { background: #fefce8; border-color: #fef08a; }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar">
+        <div class="nav-top">
+            <div class="brand">
+                <div class="brand-icon">WTP</div>
+                <div>
+                    <h1>WTP LAB 2026</h1>
+                    <p>Sistem Monitoring Produksi & Kualitas Air</p>
+                </div>
+            </div>
+
+            <div class="sync-box">
+                <span class="pulse-dot"></span>
+                <div>
+                    <div class="sync-text-muted">Update Terakhir: <span id="last-sync" class="sync-time">Memuat data...</span></div>
+                    <div class="sync-text-sub">Auto-refresh dalam: <span id="countdown" class="countdown-time">10:00</span></div>
+                </div>
+                <button onclick="fetchAllData()" class="btn-refresh" title="Tarik Data Sekarang">Refresh</button>
+            </div>
+        </div>
+
+            <div class="nav-tabs">
+        <div class="tabs-container">
+            <button id="nav-tab-water" onclick="switchMainTab('water')" class="tab-btn active">1. Produksi &amp; Pemakaian Air</button>
+            <button id="nav-tab-chem" onclick="switchMainTab('chem')" class="tab-btn">2. Stok Bahan Kimia</button>
+            <button onclick="alert('Tab 3 (Kualitas Air) akan dibuat pada tahap berikutnya.')" class="tab-btn">3. Kualitas Air (Segera)</button>
+        </div>
+    </div>
+</nav>
+
+<main class="container">
+    <div id="error-banner" class="error-banner">
+        <div class="error-title">Gagal Menarik Data dari Google Sheets</div>
+        <p id="error-message" class="error-msg">Periksa koneksi internet Anda dan klik tombol Refresh di pojok kanan atas.</p>
+    </div>
+
+    <!-- ================= TAB 1: PRODUKSI & PEMAKAIAN AIR ================= -->
+    <div id="tab-water">
+        <!-- SECTION 1: DETEKSI KONDISI ABNORMAL -->
+        <div class="section-header">
+            <div>
+                <h2 class="section-title">Deteksi Kondisi Abnormal Produksi</h2>
+                <p class="section-subtitle">Analisis otomatis seluruh riwayat data harian (terhubung langsung ke Google Sheets).</p>
+            </div>
+            <span id="latest-date-badge" class="date-badge">Data Terakhir: -</span>
+        </div>
+
+        <div class="grid-4">
+            <!-- KARTU 1: AIR BERSIH (RAW WATER) -->
+            <div class="card">
+                <div class="card-header-blue">
+                    <span class="card-tag">WTP - Data Raw Water</span>
+                    <h3 class="card-title">Produksi Air Bersih (Inlet Mixing)</h3>
+                </div>
+                <div class="card-body">
+                    <div class="metric-row">
+                        <div>
+                            <p class="metric-label">Volume Update Terakhir (<span id="rw-date">-</span>)</p>
+                            <div class="metric-value">
+                                <span id="rw-latest-val">0</span> <span class="metric-unit">m³</span>
+                            </div>
+                        </div>
+                        <div id="rw-dod-badge" class="dod-badge">Menghitung...</div>
+                    </div>
+                    <div class="alerts-list" id="rw-alerts">
+                        <div class="alert-item">Menarik data otomatis dari Google Sheets...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KARTU 2: AIR DEMIN (OUTLET MB) -->
+            <div class="card">
+                <div class="card-header-teal">
+                    <span class="card-tag">WTP - Data Demin Water</span>
+                    <h3 class="card-title">Produksi Air Demin (Outlet MB)</h3>
+                </div>
+                <div class="card-body">
+                    <div class="metric-row">
+                        <div>
+                            <p class="metric-label">Volume Update Terakhir (<span id="dm-date">-</span>)</p>
+                            <div class="metric-value">
+                                <span id="dm-latest-val">0</span> <span class="metric-unit">m³</span>
+                            </div>
+                        </div>
+                        <div id="dm-dod-badge" class="dod-badge">Menghitung...</div>
+                    </div>
+                    <div class="alerts-list" id="dm-alerts">
+                        <div class="alert-item">Menarik data otomatis dari Google Sheets...</div>
+                    </div>
+                </div>
+            </div>
+            <!-- KARTU 3: KINERJA MEMBRAN RO (% RECOVERY & % SALT REJECT) -->
+            <div class="card">
+                <div class="card-header-indigo">
+                    <span class="card-tag">Kualitas Air Demin (Kolom D & E)</span>
+                    <h3 class="card-title">Kinerja Membran RO (Avg 3 Hari)</h3>
+                </div>
+                <div class="card-body">
+                    <div class="ro-split-grid">
+                        <div id="ro-rec-box" class="ro-kpi-box">
+                            <div class="ro-kpi-header">
+                                <span class="ro-kpi-name">% Recovery</span>
+                                <span id="ro-rec-pill" class="ro-status-pill">-</span>
+                            </div>
+                            <div id="ro-rec-val" class="ro-kpi-val">0,00%</div>
+                            <div class="ro-kpi-target">Standar: 70,0% – 80,0%</div>
+                        </div>
+                        <div id="ro-sr-box" class="ro-kpi-box">
+                            <div class="ro-kpi-header">
+                                <span class="ro-kpi-name">% Salt Reject</span>
+                                <span id="ro-sr-pill" class="ro-status-pill">-</span>
+                            </div>
+                            <div id="ro-sr-val" class="ro-kpi-val">0,00%</div>
+                            <div class="ro-kpi-target">Standar: > 95,0%</div>
+                        </div>
+                    </div>
+                    <div class="alerts-list" id="ro-alerts">
+                        <div class="alert-item">Menarik data 18 sampel terakhir (3 hari × 6 data/hari)...</div>
+                    </div>
+                </div>
+            </div>
+            <!-- KARTU 4: STOK AIR BERSIH DAN DEMIN -->
+            <div class="card">
+                <div class="card-header-cyan">
+                    <span class="card-tag">Level Tangki Update Terakhir</span>
+                    <h3 class="card-title">Stok Air Bersih dan Demin</h3>
+                </div>
+                <div class="card-body">
+                    <div class="stock-group-title">Industrial Pool (Kapasitas 2 × 1.000 m³)</div>
+                    <div class="stock-grid-2">
+                        <div id="stk-ipa-box" class="stock-box">
+                            <div class="stock-top"><span class="stock-name">IP #A</span><span id="stk-ipa-pct" class="stock-pct">-</span></div>
+                            <div class="stock-val" id="stk-ipa-val">0,00 m³</div>
+                            <div class="stock-cap">Maks: 1.000 m³</div>
+                        </div>
+                        <div id="stk-ipb-box" class="stock-box">
+                            <div class="stock-top"><span class="stock-name">IP #B</span><span id="stk-ipb-pct" class="stock-pct">-</span></div>
+                            <div class="stock-val" id="stk-ipb-val">0,00 m³</div>
+                            <div class="stock-cap">Maks: 1.000 m³</div>
+                        </div>
+                    </div>
+
+                    <div class="stock-group-title">Demin Tank (Kapasitas 2 × 800 m³)</div>
+                    <div class="stock-grid-2">
+                        <div id="stk-tka-box" class="stock-box">
+                            <div class="stock-top"><span class="stock-name">Tank #A</span><span id="stk-tka-pct" class="stock-pct">-</span></div>
+                            <div class="stock-val" id="stk-tka-val">0,00 m³</div>
+                            <div class="stock-cap">Maks: 800 m³</div>
+                        </div>
+                        <div id="stk-tkb-box" class="stock-box">
+                            <div class="stock-top"><span class="stock-name">Tank #B</span><span id="stk-tkb-pct" class="stock-pct">-</span></div>
+                            <div class="stock-val" id="stk-tkb-val">0,00 m³</div>
+                            <div class="stock-cap">Maks: 800 m³</div>
+                        </div>
+                    </div>
+
+                    <div class="alerts-list" id="stk-alerts">
+                        <div class="alert-item">Menarik data level bak & tangki terakhir...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+             <!-- SECTION 2: GRAFIK PRODUKSI & PEMAKAIAN AIR -->
+     <section class="chart-section">
+         <div class="chart-top-bar">
+             <div>
+                 <h2 class="section-title" id="chart-main-title">Grafik Produksi dan Pemakaian Air - Air Bersih (Raw Water)</h2>
+                 <p class="section-subtitle" id="chart-sub-title">Pilih jenis produksi/pemakaian, rentang waktu, atau mode perbandingan antar bulan.</p>
+             </div>
+
+             <div class="segmented-group" style="flex-wrap: wrap;">
+                 <button id="btn-metric-rw" class="seg-btn active-blue" onclick="setMetric('rw')">Air Bersih</button>
+                 <button id="btn-metric-dm" class="seg-btn" onclick="setMetric('dm')">Air Demin</button>
+                 <button id="btn-metric-ct" class="seg-btn" onclick="setMetric('ct')">Make Up Cooling Tower</button>
+                 <button id="btn-metric-dom" class="seg-btn" onclick="setMetric('dom')">Pemakaian Domestik</button>
+             </div>
+         </div>
+
+            <div class="controls-panel">
+                <div class="filter-row">
+                    <span class="control-label">Rentang / Mode:</span>
+                    <div class="segmented-group" style="background:#ffffff;">
+                        <button id="btn-range-7d" class="seg-btn" onclick="setRangeMode('7d')">7 Hari Terakhir</button>
+                        <button id="btn-range-30d" class="seg-btn active-dark" onclick="setRangeMode('30d')">30 Hari Terakhir</button>
+                        <button id="btn-range-custom" class="seg-btn" onclick="setRangeMode('custom')">Custom Tanggal</button>
+                        <button id="btn-range-compare" class="seg-btn" onclick="setRangeMode('compare')">Bandingkan Bulan</button>
+                    </div>
+                </div>
+
+                <div id="ctrl-custom" class="filter-row hidden">
+                    <span class="control-label">Dari:</span>
+                    <input type="date" id="custom-start" class="input-control">
+                    <span class="control-label">Sampai:</span>
+                    <input type="date" id="custom-end" class="input-control">
+                    <button class="btn-apply" onclick="renderChart()">Terapkan</button>
+                </div>
+
+                <div id="ctrl-compare" class="filter-row hidden">
+                    <span class="control-label">Bulan 1:</span>
+                    <select id="compare-month-1" class="input-control" onchange="renderChart()"></select>
+                    <span class="control-label">vs Bulan 2:</span>
+                    <select id="compare-month-2" class="input-control" onchange="renderChart()"></select>
+                </div>
+            </div>
+
+            <div class="chart-summary-grid" id="chart-summary"></div>
+
+            <div class="canvas-wrapper">
+                <canvas id="productionChart"></canvas>
+            </div>
+        </section>
+        <!-- SECTION 3: GRAFIK RASIO PEMAKAIAN BAHAN KIMIA (GRAM/M3) -->
+        <section class="chart-section">
+            <div class="chart-top-bar">
+                <div>
+                    <h2 class="section-title" id="chem-main-title">Rasio Pemakaian Bahan Kimia - Raw Water (gram/m³)</h2>
+                    <p class="section-subtitle" id="chem-sub-title">Dosis spesifik bahan kimia per meter kubik produksi air.</p>
+                </div>
+
+                           <!-- Pilihan Unit: Raw Water, Demin Water, & Boiler -->
+                <div class="segmented-group" style="flex-wrap: wrap;">
+                    <button id="btn-chem-rw" class="seg-btn active-blue" onclick="setChemUnit('rw')">Raw Water</button>
+                    <button id="btn-chem-dm" class="seg-btn" onclick="setChemUnit('dm')">Demin Water</button>
+                    <button id="btn-chem-bo_tot" class="seg-btn" onclick="setChemUnit('bo_tot')">Total BO #1 &amp; #2</button>
+                    <button id="btn-chem-bo_1" class="seg-btn" onclick="setChemUnit('bo_1')">Boiler #1</button>
+                    <button id="btn-chem-bo_2" class="seg-btn" onclick="setChemUnit('bo_2')">Boiler #2</button>
+                </div>
+
+            </div>
+
+                        <div class="controls-panel">
+                <!-- Pilihan Mode Satuan: Dosis (gr/m3) vs Aktual (Kg/Hari) -->
+                <div class="filter-row">
+                    <span class="control-label">Mode:</span>
+                    <div class="segmented-group" style="background:#ffffff;">
+                        <button id="btn-chem-mode-ratio" class="seg-btn active-dark" onclick="setChemMode('ratio')">Dosis (gr/m³)</button>
+                        <button id="btn-chem-mode-kg" class="seg-btn" onclick="setChemMode('kg')">Aktual (Kg/Hari)</button>
+                    </div>
+                </div>
+
+                <!-- Pilihan Jenis Chemical (Dinamis sesuai header spreadsheet) -->
+                <div class="filter-row">
+                    <span class="control-label">Jenis Chemical:</span>
+                    <select id="chem-type-select" class="input-control" onchange="renderChemChart()"></select>
+                </div>
+
+                <!-- Filter Rentang Waktu -->
+                <div class="filter-row">
+                    <span class="control-label">Rentang:</span>
+                    <div class="segmented-group" style="background:#ffffff;">
+                        <button id="btn-chem-range-7d" class="seg-btn" onclick="setChemRange('7d')">7 Hari</button>
+                        <button id="btn-chem-range-30d" class="seg-btn active-dark" onclick="setChemRange('30d')">30 Hari</button>
+                        <button id="btn-chem-range-custom" class="seg-btn" onclick="setChemRange('custom')">Custom</button>
+                    </div>
+                </div>
+
+                <!-- Sub-kontrol Custom Tanggal -->
+                <div id="ctrl-chem-custom" class="filter-row hidden">
+                    <span class="control-label">Dari:</span>
+                    <input type="date" id="chem-custom-start" class="input-control">
+                    <span class="control-label">Sampai:</span>
+                    <input type="date" id="chem-custom-end" class="input-control">
+                    <button class="btn-apply" onclick="renderChemChart()">Terapkan</button>
+                </div>
+            </div>
+
+            <!-- Ringkasan Dosis (Rata-rata, Max, Min) -->
+            <div class="chart-summary-grid" id="chem-summary"></div>
+
+            <!-- Canvas Grafik Rasio Chemical -->
+            <div class="canvas-wrapper">
+                <canvas id="chemicalRatioChart"></canvas>
+            </div>
+                </section>
+    </div>
+    <!-- ================= AKHIR TAB 1 ================= -->
+
+    <!-- ================= TAB 2: STOK BAHAN KIMIA ================= -->
+    <div id="tab-chem" class="hidden">
+        <!-- SECTION 1: 4 KARTU RINGKASAN STOK & PERINGATAN -->
+        <div class="section-header">
+            <div>
+                <h2 class="section-title">Ringkasan Stok &amp; Ketahanan (HOP) Bahan Kimia</h2>
+                <p class="section-subtitle">HOP dihitung otomatis dari rata-rata pemakaian 30 hari terakhir (Kuning: 30–60 hari, Merah: &lt; 30 hari).</p>
+            </div>
+        </div>
+
+        <div class="grid-4" style="margin-bottom: 24px;">
+            <!-- KARTU 1: CHEMICAL RAW WATER -->
+            <div class="card">
+                <div class="card-header-blue">
+                    <div class="card-title">Chemical Raw Water</div>
+                    <div class="card-subtitle" id="inv-rw-date">Memuat tanggal...</div>
+                </div>
+                <div class="card-body">
+                    <div id="inv-rw-list" class="chem-list">
+                        <div class="chem-sub">Memuat data stok...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KARTU 2: CHEMICAL DEMIN & RO -->
+            <div class="card">
+                <div class="card-header-teal">
+                    <div class="card-title">Chemical Demin &amp; RO</div>
+                    <div class="card-subtitle" id="inv-dm-date">Memuat tanggal...</div>
+                </div>
+                <div class="card-body">
+                    <div id="inv-dm-list" class="chem-list">
+                        <div class="chem-sub">Memuat data stok...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KARTU 3: CHEMICAL BOILER #1 & #2 -->
+            <div class="card">
+                <div class="card-header-indigo">
+                    <div class="card-title">Chemical Boiler #1 &amp; #2</div>
+                    <div class="card-subtitle" id="inv-bo-date">Memuat tanggal...</div>
+                </div>
+                <div class="card-body">
+                    <div id="inv-bo-list" class="chem-list">
+                        <div class="chem-sub">Memuat data stok...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KARTU 4: PERINGATAN STOK MENIPIS -->
+            <div class="card">
+                <div class="card-header-rose">
+                    <div class="card-title">Peringatan Stok Menipis</div>
+                    <div class="card-subtitle" id="inv-warn-count">Mengecek status HOP...</div>
+                </div>
+                <div class="card-body">
+                    <div id="inv-warn-list" class="chem-list">
+                        <div class="chem-sub">Memuat peringatan...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION 2: GRAFIK RIWAYAT STOK & KEDATANGAN CHEMICAL -->
+        <section class="card" style="padding: 20px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+                <div>
+                    <h3 id="inv-chart-title" style="font-size:16px; font-weight:700; color:#0f172a;">Riwayat Stok &amp; Kedatangan Chemical</h3>
+                    <p id="inv-chart-sub" style="font-size:12.5px; color:#64748b;">Tren sisa stok harian (garis) dan volume kedatangan barang (batang).</p>
+                </div>
+                <div class="segmented-group">
+                    <button id="btn-inv-unit-raw" class="seg-btn active-blue" onclick="setInvUnit('raw')">Raw Water</button>
+                    <button id="btn-inv-unit-demin" class="seg-btn" onclick="setInvUnit('demin')">Demin &amp; RO</button>
+                    <button id="btn-inv-unit-boiler" class="seg-btn" onclick="setInvUnit('boiler')">Boiler #1 &amp; #2</button>
+                </div>
+            </div>
+
+            <div class="controls-panel">
+                <div class="filter-row">
+                    <span class="control-label">Jenis Chemical:</span>
+                    <select id="inv-chem-select" class="input-control" onchange="renderInvChart()"></select>
+                </div>
+                <div class="filter-row">
+                    <span class="control-label">Rentang Waktu:</span>
+                    <div class="segmented-group" style="background:#ffffff;">
+                        <button id="btn-inv-range-30d" class="seg-btn active-dark" onclick="setInvRange('30d')">30 Hari</button>
+                        <button id="btn-inv-range-90d" class="seg-btn" onclick="setInvRange('90d')">90 Hari</button>
+                        <button id="btn-inv-range-all" class="seg-btn" onclick="setInvRange('all')">Semua Data</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="inv-chart-summary" class="chart-summary-grid"></div>
+
+            <div class="canvas-wrapper">
+                <canvas id="chemInventoryChart"></canvas>
+            </div>
+        </section>
+    </div>
+    <!-- ================= AKHIR TAB 2 ================= -->
+</main>
+
+    <script>
+        const GAS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbxZlZ5-Ey4Wur4usIqMKJHR_UCXg7niniYOs4R5nVY5LX2cLEVsMvrt2vrNqFArbLes/exec';
+
+        const REFRESH_INTERVAL_SECONDS = 600;
+        let countdownSeconds = REFRESH_INTERVAL_SECONDS;
+
+        let globalRawData = [];
+        let globalDeminData = [];
+        let globalBoilerData = [];
+        let globalBoilerChemHeaders = ['Tri Sodium Phosphate', 'Neutralizing Amine', 'Oxygen Scavenger'];
+	let globalChemInventory = null;
+        let currentInvUnit = 'raw';
+        let currentInvRange = '30d';
+        let invChartInstance = null;
+
+        let currentMetric = 'rw';
+        let currentMode = '30d';
+        let chartInstance = null;
+
+        const NAMA_BULAN = [
+            'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+        ];
+
+        function formatNum(num) {
+            if (num === null || num === undefined || isNaN(num)) return '-';
+            return new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(num);
+        }
+
+        function formatTanggalID(dateObj) {
+            if (!dateObj) return '-';
+            return dateObj.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+        }
+
+        function formatTanggalShort(dateObj) {
+            if (!dateObj) return '-';
+            return dateObj.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
+        }
+
+        function toInputDateStr(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function fetchFromAppsScript(baseUrl) {
+            return new Promise((resolve, reject) => {
+                const callbackName = 'gasCb_' + Math.random().toString(36).substring(2, 9);
+                const sep = baseUrl.includes('?') ? '&' : '?';
+                const url = `${baseUrl}${sep}callback=${callbackName}&t=${Date.now()}`;
+
+                const script = document.createElement('script');
+                script.src = url;
+
+                const timeout = setTimeout(() => {
+                    cleanup();
+                    reject(new Error('Waktu habis saat menghubungi server Google Sheets. Klik Refresh untuk mencoba lagi.'));
+                }, 15000);
+
+                function cleanup() {
+                    clearTimeout(timeout);
+                    delete window[callbackName];
+                    if (script.parentNode) script.parentNode.removeChild(script);
+                }
+
+                window[callbackName] = function(response) {
+                    cleanup();
+                    if (!response || response.status !== 'ok') {
+                        reject(new Error('Respons tidak valid dari server Google Apps Script.'));
+                        return;
+                    }
+                    resolve(response);
+                };
+
+                script.onerror = function() {
+                    cleanup();
+                    reject(new Error('Gagal terhubung ke Google Sheets. Pastikan koneksi internet aktif.'));
+                };
+
+                document.body.appendChild(script);
+            });
+        }
+
+        let globalRawChemHeaders = [];
+        let globalDeminChemHeaders = [];
+        let currentChemUnit = 'rw';
+        let currentChemRange = '30d';
+        let currentChemMode = 'ratio';
+        let chemChartInstance = null;
+
+        function hydrateSeries(rawPayloadObj) {
+    const rawList = Array.isArray(rawPayloadObj) ? rawPayloadObj : (rawPayloadObj?.rows || []);
+    const list = rawList.map(item => {
+        const cleanDate = new Date(item.y, item.m, item.d);
+        return {
+            date: cleanDate,
+            day: item.d,
+            month: item.m,
+            year: item.y,
+            value: Number(item.v),
+            chems: Array.isArray(item.c) ? item.c : [],
+            usage: Array.isArray(item.u) ? item.u : []
+        };
+    });
+    list.sort((a, b) => a.date - b.date);
+    return list;
+}
+                function hydrateBoilerSeries(rawPayloadObj) {
+            const rawList = Array.isArray(rawPayloadObj) ? rawPayloadObj : (rawPayloadObj?.rows || []);
+            const list = rawList.map(item => ({
+                date: new Date(item.y, item.m, item.d),
+                day: item.d,
+                month: item.m,
+                year: item.y,
+                value: Number(item.v || 0),
+                b1: Array.isArray(item.b1) ? item.b1 : new Array(0, 0, 0),
+                b2: Array.isArray(item.b2) ? item.b2 : new Array(0, 0, 0),
+                tot: Array.isArray(item.tot) ? item.tot : new Array(0, 0, 0)
+            }));
+            list.sort((a, b) => a.date - b.date);
+            return list;
+        }
+
+        function updateStockBox(prefix, vol, maxCap) {
+            const box = document.getElementById(`${prefix}-box`);
+            const pctEl = document.getElementById(`${prefix}-pct`);
+            const valEl = document.getElementById(`${prefix}-val`);
+            const pct = maxCap > 0 ? (vol / maxCap) * 100 : 0;
+
+            valEl.textContent = `${formatNum(vol)} m³`;
+            pctEl.textContent = `${pct.toFixed(1)}%`;
+
+            let cls = 'stk-red';
+            if (pct >= 70) cls = 'stk-green';
+            else if (pct >= 35) cls = 'stk-yellow';
+
+            box.className = `stock-box ${cls}`;
+            return { vol, pct, cls };
+        }
+
+                function analyzeTankStocks(rawData, deminData) {
+            const alertsEl = document.getElementById('stk-alerts');
+            if ((!rawData || rawData.length === 0) && (!deminData || deminData.length === 0)) {
+                alertsEl.innerHTML = `<div class="alert-item">Belum ada data stok tangki tersedia.</div>`;
+                return;
+            }
+
+            // Cari mundur baris terakhir yang stok IP #A atau IP #B sudah terisi (> 0)
+            const validRwList = (rawData || []).filter(d => ((d.usage[0] ?? 0) > 0) || ((d.usage[1] ?? 0) > 0));
+            const lastRw = validRwList.length ? validRwList[validRwList.length - 1] : null;
+
+            // Cari mundur baris terakhir yang stok Tank #A atau Tank #B sudah terisi (> 0)
+            const validDmList = (deminData || []).filter(d => ((d.usage[0] ?? 0) > 0) || ((d.usage[1] ?? 0) > 0));
+            const lastDm = validDmList.length ? validDmList[validDmList.length - 1] : null;
+
+            const ipA = lastRw ? (lastRw.usage[0] ?? 0) : 0;
+            const ipB = lastRw ? (lastRw.usage[1] ?? 0) : 0;
+            const tkA = lastDm ? (lastDm.usage[0] ?? 0) : 0;
+            const tkB = lastDm ? (lastDm.usage[1] ?? 0) : 0;
+
+            updateStockBox('stk-ipa', ipA, 1000);
+            updateStockBox('stk-ipb', ipB, 1000);
+            updateStockBox('stk-tka', tkA, 800);
+            updateStockBox('stk-tkb', tkB, 800);
+
+            const totalIp = ipA + ipB;
+            const totalTk = tkA + tkB;
+            const tglIp = lastRw ? formatTanggalID(lastRw.date) : '-';
+            const tglTk = lastDm ? formatTanggalID(lastDm.date) : '-';
+
+            alertsEl.innerHTML = `
+                <div class="alert-item">
+                    <span class="alert-title">Total Stok Update Terakhir</span>
+                    Industrial Pool (${tglIp}): <strong>${formatNum(totalIp)} / 2.000 m³</strong> (${((totalIp/2000)*100).toFixed(1)}%)<br>
+                    Demin Tank (${tglTk}): <strong>${formatNum(totalTk)} / 1.600 m³</strong> (${((totalTk/1600)*100).toFixed(1)}%)
+                </div>
+            `;
+        }
+        function analyzeRoPerformance(roPayload) {
+            const recBox = document.getElementById('ro-rec-box');
+            const recPill = document.getElementById('ro-rec-pill');
+            const recValEl = document.getElementById('ro-rec-val');
+            const srBox = document.getElementById('ro-sr-box');
+            const srPill = document.getElementById('ro-sr-pill');
+            const srValEl = document.getElementById('ro-sr-val');
+            const alertsEl = document.getElementById('ro-alerts');
+
+            if (!roPayload || !roPayload.foundSheet) {
+                alertsEl.innerHTML = `<div class="alert-item alert-warn"><span class="alert-title">Tab "Kualitas Air Demin" Tidak Ditemukan</span>Pastikan nama tab persis di spreadsheet.</div>`;
+                return;
+            }
+            const samples = roPayload.samples || [];
+            if (samples.length === 0) {
+                alertsEl.innerHTML = `<div class="alert-item">Belum ada data valid pada Kolom D & E.</div>`;
+                return;
+            }
+
+            const avgRec3d = samples.reduce((acc, s) => acc + s.rec, 0) / samples.length;
+            const avgSr3d = samples.reduce((acc, s) => acc + s.sr, 0) / samples.length;
+
+            const last1d = samples.slice(-6);
+            const avgRec1d = last1d.reduce((acc, s) => acc + s.rec, 0) / last1d.length;
+            const avgSr1d = last1d.reduce((acc, s) => acc + s.sr, 0) / last1d.length;
+
+            const isRecOk = (avgRec3d >= 70 && avgRec3d <= 80);
+            recValEl.textContent = `${formatNum(avgRec3d)}%`;
+            recBox.className = `ro-kpi-box ${isRecOk ? 'status-green' : 'status-yellow'}`;
+            recPill.className = `ro-status-pill ${isRecOk ? 'pill-green' : 'pill-yellow'}`;
+            recPill.textContent = isRecOk ? 'Normal' : 'Perhatian';
+
+            const isSrOk = (avgSr3d > 95);
+            srValEl.textContent = `${formatNum(avgSr3d)}%`;
+            srBox.className = `ro-kpi-box ${isSrOk ? 'status-green' : 'status-yellow'}`;
+            srPill.className = `ro-status-pill ${isSrOk ? 'pill-green' : 'pill-yellow'}`;
+            srPill.textContent = isSrOk ? 'Normal' : 'Perhatian';
+
+            const daysCovered = (samples.length / 6).toFixed(1).replace('.0', '');
+            let alertsHTML = `
+                <div class="alert-item">
+                    <span class="alert-title">Basis Hitung (${samples.length} Data ≈ ${daysCovered} Hari Terakhir)</span>
+                    Rata-rata 6 data terakhir (1 hari): Recovery <strong>${formatNum(avgRec1d)}%</strong> | Salt Reject <strong>${formatNum(avgSr1d)}%</strong>.
+                </div>
+            `;
+            if (isRecOk && isSrOk) {
+                alertsHTML += `<div class="alert-item alert-up"><span class="alert-title">Status Kinerja RO: Optimal</span>Kedua parameter berada di dalam batas standar operasi.</div>`;
+            } else {
+                const issues = [];
+                if (!isRecOk) issues.push(`% Recovery (${formatNum(avgRec3d)}%) di luar rentang 70%–80%`);
+                if (!isSrOk) issues.push(`% Salt Reject (${formatNum(avgSr3d)}%) di bawah >95%`);
+                alertsHTML += `<div class="alert-item alert-warn"><span class="alert-title">Parameter di Luar Batas Standar</span>${issues.join('; ')}.</div>`;
+            }
+            alertsEl.innerHTML = alertsHTML;
+        }
+        function analyzeAnomalies(data, prefix) {
+            const container = document.getElementById(`${prefix}-alerts`);
+            const dateEl = document.getElementById(`${prefix}-date`);
+            const valEl = document.getElementById(`${prefix}-latest-val`);
+            const dodBadge = document.getElementById(`${prefix}-dod-badge`);
+
+            if (!data || data.length === 0) {
+                container.innerHTML = `<div class="alert-item">Belum ada data valid ditemukan.</div>`;
+                return null;
+            }
+
+            const latest = data[data.length - 1];
+            const prev = data.length > 1 ? data[data.length - 2] : null;
+
+            dateEl.textContent = formatTanggalID(latest.date);
+            valEl.textContent = formatNum(latest.value);
+
+            let alertsHTML = '';
+
+            if (prev) {
+                const diff = latest.value - prev.value;
+                const pct = (diff / prev.value) * 100;
+                const isUp = diff > 0;
+                const isNeutral = diff === 0;
+
+                if (isNeutral) {
+                    dodBadge.className = "dod-badge";
+                    dodBadge.textContent = "0,00% vs Kemarin";
+                } else if (isUp) {
+                    dodBadge.className = "dod-badge dod-up";
+                    dodBadge.textContent = `▲ +${pct.toFixed(2)}%`;
+                } else {
+                    dodBadge.className = "dod-badge dod-down";
+                    dodBadge.textContent = `▼ ${pct.toFixed(2)}%`;
+                }
+
+                const statusText = isUp
+                    ? `Peningkatan <strong>+${formatNum(diff)} m³</strong>`
+                    : (diff < 0 ? `Penurunan <strong>${formatNum(diff)} m³</strong>` : `Stabil (tidak berubah)`);
+                const itemClass = isUp ? 'alert-up' : (diff < 0 ? 'alert-down' : '');
+
+                alertsHTML += `
+                    <div class="alert-item ${itemClass}">
+                        <span class="alert-title">Perubahan Harian (vs ${formatTanggalID(prev.date)})</span>
+                        Terjadi ${statusText} (${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%) dari hari sebelumnya (${formatNum(prev.value)} m³).
+                    </div>
+                `;
+            }
+
+            const currentMonthData = data.filter(d => d.month === latest.month && d.year === latest.year);
+            const maxMonth = Math.max(...currentMonthData.map(d => d.value));
+            const minMonth = Math.min(...currentMonthData.map(d => d.value));
+            const namaBulan = NAMA_BULAN[latest.month];
+
+            if (latest.value >= maxMonth && currentMonthData.length > 1) {
+                alertsHTML += `
+                    <div class="alert-item alert-warn">
+                        <span class="alert-title">[REKOR BULANAN] Tertinggi Bulan ${namaBulan}!</span>
+                        Update terakhir ini merupakan volume produksi <strong>TERTINGGI</strong> sepanjang bulan ${namaBulan} ${latest.year} (${currentMonthData.length} hari tercatat).
+                    </div>
+                `;
+            } else if (latest.value <= minMonth && currentMonthData.length > 1) {
+                alertsHTML += `
+                    <div class="alert-item alert-orange">
+                        <span class="alert-title">[REKOR BULANAN] Terendah Bulan ${namaBulan}!</span>
+                        Update terakhir ini merupakan volume produksi <strong>TERENDAH</strong> sepanjang bulan ${namaBulan} ${latest.year} (${currentMonthData.length} hari tercatat).
+                    </div>
+                `;
+            } else {
+                alertsHTML += `
+                    <div class="alert-item">
+                        <span class="alert-title">Status Bulan ${namaBulan} (Normal - ${currentMonthData.length} Hari Tercatat)</span>
+                        Berada di rentang normal bulan ini (Min: ${formatNum(minMonth)} m³ | Max: ${formatNum(maxMonth)} m³).
+                    </div>
+                `;
+            }
+
+            const currentYearData = data.filter(d => d.year === latest.year);
+            const maxYear = Math.max(...currentYearData.map(d => d.value));
+            const minYear = Math.min(...currentYearData.map(d => d.value));
+
+            if (latest.value >= maxYear && currentYearData.length > 1) {
+                alertsHTML += `
+                    <div class="alert-item alert-purple">
+                        <span class="alert-title">[REKOR TAHUNAN] Tertinggi Tahun ${latest.year}!</span>
+                        Angka produksi ini adalah catatan <strong>TERTINGGI SEPANJANG TAHUN ${latest.year}</strong> (dari ${currentYearData.length} hari data).
+                    </div>
+                `;
+            } else if (latest.value <= minYear && currentYearData.length > 1) {
+                alertsHTML += `
+                    <div class="alert-item alert-red">
+                        <span class="alert-title">[REKOR TAHUNAN] Terendah Tahun ${latest.year}!</span>
+                        Angka produksi ini adalah catatan <strong>TERENDAH SEPANJANG TAHUN ${latest.year}</strong> (dari ${currentYearData.length} hari data).
+                    </div>
+                `;
+            } else {
+                alertsHTML += `
+                    <div class="alert-item">
+                        <span class="alert-title">Status Tahunan ${latest.year} (Normal - Total ${currentYearData.length} Hari Data)</span>
+                        Berada di rentang normal tahunan (Min: ${formatNum(minYear)} m³ | Max: ${formatNum(maxYear)} m³).
+                    </div>
+                `;
+            }
+
+            container.innerHTML = alertsHTML;
+            return latest.date;
+        }
+
+            function getActiveSeries() {
+            if (currentMetric === 'rw') return globalRawData;
+            if (currentMetric === 'dm') return globalDeminData;
+            if (currentMetric === 'ct') {
+                return globalRawData.map(d => ({ ...d, value: d.usage[2] ?? 0 }));
+            }
+            if (currentMetric === 'dom') {
+                return globalRawData.map(d => ({ ...d, value: d.usage[3] ?? 0 }));
+            }
+            return globalRawData;
+        }
+
+        function getMetricConfig() {
+            const configs = {
+                rw: {
+                    title: 'Grafik Produksi dan Pemakaian Air - Air Bersih (Raw Water)',
+                    label: 'Air Bersih (m³)',
+                    totalLabel: 'Total Produksi',
+                    color: '#2563eb',
+                    bg: 'rgba(37, 99, 235, 0.12)',
+                    btnClass: 'active-blue'
+                },
+                dm: {
+                    title: 'Grafik Produksi dan Pemakaian Air - Air Demin (Outlet MB)',
+                    label: 'Air Demin (m³)',
+                    totalLabel: 'Total Produksi',
+                    color: '#0d9488',
+                    bg: 'rgba(13, 148, 136, 0.12)',
+                    btnClass: 'active-teal'
+                },
+                ct: {
+                    title: 'Grafik Produksi dan Pemakaian Air - Make Up Cooling Tower',
+                    label: 'Make Up Cooling Tower (m³)',
+                    totalLabel: 'Total Pemakaian',
+                    color: '#d97706',
+                    bg: 'rgba(217, 119, 6, 0.12)',
+                    btnClass: 'active-dark'
+                },
+                dom: {
+                    title: 'Grafik Produksi dan Pemakaian Air - Pemakaian Domestik',
+                    label: 'Pemakaian Domestik (m³)',
+                    totalLabel: 'Total Pemakaian',
+                    color: '#7c3aed',
+                    bg: 'rgba(124, 58, 237, 0.12)',
+                    btnClass: 'active-dark'
+                }
+            };
+            return configs[currentMetric] || configs.rw;
+        }
+
+        function populateSelectors() {
+            const activeData = getActiveSeries();
+            if (!activeData || activeData.length === 0) return;
+
+            const latestDate = activeData[activeData.length - 1].date;
+            const startIdx = Math.max(0, activeData.length - 14);
+            const startDate = activeData[startIdx].date;
+
+            const startInput = document.getElementById('custom-start');
+            const endInput = document.getElementById('custom-end');
+            if (!startInput.value) startInput.value = toInputDateStr(startDate);
+            if (!endInput.value) endInput.value = toInputDateStr(latestDate);
+
+            const monthKeys = [];
+            const seen = new Set();
+            activeData.forEach(d => {
+                const key = `${d.year}-${d.month}`;
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    monthKeys.push({ year: d.year, month: d.month, key: key, label: `${NAMA_BULAN[d.month]} ${d.year}` });
+                }
+            });
+
+            const sel1 = document.getElementById('compare-month-1');
+            const sel2 = document.getElementById('compare-month-2');
+            const prevVal1 = sel1.value;
+            const prevVal2 = sel2.value;
+
+            sel1.innerHTML = '';
+            sel2.innerHTML = '';
+
+            monthKeys.forEach(m => {
+                sel1.innerHTML += `<option value="${m.key}">${m.label}</option>`;
+                sel2.innerHTML += `<option value="${m.key}">${m.label}</option>`;
+            });
+
+            if (prevVal1 && seen.has(prevVal1)) {
+                sel1.value = prevVal1;
+            } else if (monthKeys.length >= 2) {
+                sel1.value = monthKeys[monthKeys.length - 2].key;
+            }
+
+            if (prevVal2 && seen.has(prevVal2)) {
+                sel2.value = prevVal2;
+            } else if (monthKeys.length >= 1) {
+                sel2.value = monthKeys[monthKeys.length - 1].key;
+            }
+        }
+
+        function setMetric(metric) {
+            currentMetric = metric;
+            const cfg = getMetricConfig();
+
+            ['rw', 'dm', 'ct', 'dom'].forEach(m => {
+                const btn = document.getElementById(`btn-metric-${m}`);
+                if (btn) btn.className = (m === metric) ? `seg-btn ${cfg.btnClass}` : 'seg-btn';
+            });
+
+            document.getElementById('chart-main-title').textContent = cfg.title;
+            populateSelectors();
+            renderChart();
+        }
+
+        function setRangeMode(mode) {
+            currentMode = mode;
+
+            ['7d', '30d', 'custom', 'compare'].forEach(m => {
+                const btn = document.getElementById(`btn-range-${m}`);
+                btn.className = (m === mode) ? 'seg-btn active-dark' : 'seg-btn';
+            });
+
+            document.getElementById('ctrl-custom').classList.toggle('hidden', mode !== 'custom');
+            document.getElementById('ctrl-compare').classList.toggle('hidden', mode !== 'compare');
+
+            renderChart();
+        }
+
+                function renderChart() {
+            const activeData = getActiveSeries();
+            const cfg = getMetricConfig();
+            const summaryContainer = document.getElementById('chart-summary');
+            const subTitleEl = document.getElementById('chart-sub-title');
+
+            if (!activeData || activeData.length === 0) return;
+
+            const primaryColor = cfg.color;
+            const primaryBg = cfg.bg;
+
+            let labels = [];
+            let datasets = [];
+
+            if (currentMode === '7d' || currentMode === '30d' || currentMode === 'custom') {
+                let filtered = [];
+
+                if (currentMode === '7d') {
+                    filtered = activeData.slice(-7);
+                    subTitleEl.textContent = 'Menampilkan 7 hari data terakhir.';
+                } else if (currentMode === '30d') {
+                    filtered = activeData.slice(-30);
+                    subTitleEl.textContent = 'Menampilkan 30 hari data terakhir.';
+                } else if (currentMode === 'custom') {
+                    const startVal = document.getElementById('custom-start').value;
+                    const endVal = document.getElementById('custom-end').value;
+                    if (startVal && endVal) {
+                        const sParts = startVal.split('-');
+                        const eParts = endVal.split('-');
+                        const sDate = new Date(parseInt(sParts[0]), parseInt(sParts[1]) - 1, parseInt(sParts[2]));
+                        const eDate = new Date(parseInt(eParts[0]), parseInt(eParts[1]) - 1, parseInt(eParts[2]));
+                        filtered = activeData.filter(d => d.date >= sDate && d.date <= eDate);
+                        subTitleEl.textContent = `Periode Custom: ${formatTanggalID(sDate)} s/d ${formatTanggalID(eDate)}`;
+                    }
+                }
+
+                labels = filtered.map(d => formatTanggalShort(d.date));
+                const values = filtered.map(d => d.value);
+
+                datasets = [{
+                    label: cfg.label,
+                    data: values,
+                    borderColor: primaryColor,
+                    backgroundColor: primaryBg,
+                    borderWidth: 2.5,
+                    pointRadius: filtered.length > 45 ? 2 : 4,
+                    pointHoverRadius: 6,
+                    fill: true,
+                    tension: 0.25
+                }];
+
+                if (values.length > 0) {
+                    const total = values.reduce((a, b) => a + b, 0);
+                    const avg = total / values.length;
+                    const max = Math.max(...values);
+                    const min = Math.min(...values);
+
+                    summaryContainer.innerHTML = `
+                        <div class="summary-pill">
+                            <div class="summary-pill-label">${cfg.totalLabel} (${values.length} Hari)</div>
+                            <div class="summary-pill-val">${formatNum(total)} m³</div>
+                        </div>
+                        <div class="summary-pill">
+                            <div class="summary-pill-label">Rata-Rata Harian</div>
+                            <div class="summary-pill-val">${formatNum(avg)} m³</div>
+                        </div>
+                        <div class="summary-pill">
+                            <div class="summary-pill-label">Tertinggi di Rentang Ini</div>
+                            <div class="summary-pill-val" style="color:#059669;">${formatNum(max)} m³</div>
+                        </div>
+                        <div class="summary-pill">
+                            <div class="summary-pill-label">Terendah di Rentang Ini</div>
+                            <div class="summary-pill-val" style="color:#e11d48;">${formatNum(min)} m³</div>
+                        </div>
+                    `;
+                } else {
+                    summaryContainer.innerHTML = `<div class="summary-pill"><div class="summary-pill-label">Tidak ada data pada rentang tanggal yang dipilih.</div></div>`;
+                }
+
+            } else if (currentMode === 'compare') {
+                const key1 = document.getElementById('compare-month-1').value;
+                const key2 = document.getElementById('compare-month-2').value;
+
+                if (key1 && key2) {
+                    const [y1, m1] = key1.split('-').map(Number);
+                    const [y2, m2] = key2.split('-').map(Number);
+
+                    const labelM1 = `${NAMA_BULAN[m1]} ${y1}`;
+                    const labelM2 = `${NAMA_BULAN[m2]} ${y2}`;
+                    subTitleEl.textContent = `Perbandingan Harian (Tanggal 1–31): ${labelM1} vs ${labelM2}`;
+
+                    const dataM1 = activeData.filter(d => d.year === y1 && d.month === m1);
+                    const dataM2 = activeData.filter(d => d.year === y2 && d.month === m2);
+
+                    const mapM1 = {};
+                    dataM1.forEach(d => { mapM1[d.day] = d.value; });
+                    const mapM2 = {};
+                    dataM2.forEach(d => { mapM2[d.day] = d.value; });
+
+                    labels = Array.from({ length: 31 }, (_, i) => `Tgl ${i + 1}`);
+                    const series1 = Array.from({ length: 31 }, (_, i) => mapM1[i + 1] ?? null);
+                    const series2 = Array.from({ length: 31 }, (_, i) => mapM2[i + 1] ?? null);
+
+                    datasets = [
+                        {
+                            label: labelM1,
+                            data: series1,
+                            borderColor: '#64748b',
+                            backgroundColor: 'rgba(100, 116, 139, 0.08)',
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            pointRadius: 3.5,
+                            spanGaps: true,
+                            tension: 0.25
+                        },
+                        {
+                            label: labelM2,
+                            data: series2,
+                            borderColor: primaryColor,
+                            backgroundColor: primaryBg,
+                            borderWidth: 2.8,
+                            pointRadius: 4,
+                            spanGaps: true,
+                            tension: 0.25
+                        }
+                    ];
+
+                    const total1 = dataM1.reduce((a, b) => a + b.value, 0);
+                    const avg1 = dataM1.length ? total1 / dataM1.length : 0;
+                    const total2 = dataM2.reduce((a, b) => a + b.value, 0);
+                    const avg2 = dataM2.length ? total2 / dataM2.length : 0;
+
+                    const diffAvg = avg2 - avg1;
+                    const pctAvg = avg1 > 0 ? (diffAvg / avg1) * 100 : 0;
+                    const diffColor = diffAvg >= 0 ? '#059669' : '#e11d48';
+
+                    summaryContainer.innerHTML = `
+                        <div class="summary-pill">
+                            <div class="summary-pill-label">Total ${labelM1} (${dataM1.length} hr)</div>
+                            <div class="summary-pill-val">${formatNum(total1)} m³</div>
+                            <div class="summary-pill-sub">Rata-rata: ${formatNum(avg1)} m³/hari</div>
+                        </div>
+                        <div class="summary-pill">
+                            <div class="summary-pill-label">Total ${labelM2} (${dataM2.length} hr)</div>
+                            <div class="summary-pill-val" style="color:${primaryColor};">${formatNum(total2)} m³</div>
+                            <div class="summary-pill-sub">Rata-rata: ${formatNum(avg2)} m³/hari</div>
+                        </div>
+                        <div class="summary-pill">
+                            <div class="summary-pill-label">Selisih Rata-Rata Harian</div>
+                            <div class="summary-pill-val" style="color:${diffColor};">${diffAvg >= 0 ? '+' : ''}${formatNum(diffAvg)} m³</div>
+                            <div class="summary-pill-sub">${pctAvg >= 0 ? '+' : ''}${pctAvg.toFixed(2)}% (${labelM2} vs ${labelM1})</div>
+                        </div>
+                    `;
+                }
+            }
+
+            const ctx = document.getElementById('productionChart').getContext('2d');
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                usePointStyle: true,
+                                font: { size: 12, weight: '600' }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const val = context.parsed.y;
+                                    if (val === null) return `${context.dataset.label}: Tidak ada data`;
+                                    return `${context.dataset.label}: ${formatNum(val)} m³`;
+                                }
+                            }
+                        }
+                    },
+                                        scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 11 }, maxRotation: 45, minRotation: 0 }
+                        },
+                        y: {
+                            beginAtZero: false,
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { size: 11 },
+                                callback: function(value) {
+                                    return formatNum(value) + ' m³';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        async function fetchAllData() {
+            const errorBanner = document.getElementById('error-banner');
+            errorBanner.classList.remove('show');
+            const startTime = performance.now();
+
+            try {
+                const payload = await fetchFromAppsScript(GAS_WEBAPP_URL);
+
+                globalRawData = hydrateSeries(payload.rawWater);
+                globalDeminData = hydrateSeries(payload.deminWater);
+                globalBoilerData = hydrateBoilerSeries(payload.boilerWater);
+                globalRawChemHeaders = payload.rawWater?.headers || ['PAC', 'Flocculant', 'NaOH', 'NaOCl'];
+                globalDeminChemHeaders = (payload.deminWater?.headers || ['Anti Scalant', 'Chlorine Scavenger']).slice(0, 2);
+                globalBoilerChemHeaders = payload.boilerWater?.headers || ['Tri Sodium Phosphate', 'Neutralizing Amine', 'Oxygen Scavenger'];
+
+                const latestRwDate = analyzeAnomalies(globalRawData, 'rw');
+                const latestDmDate = analyzeAnomalies(globalDeminData, 'dm');
+		analyzeRoPerformance(payload.roPerformance);
+                analyzeTankStocks(globalRawData, globalDeminData);
+                globalChemInventory = payload.chemInventory || null;
+                initChemInventoryTab();
+
+                const elapsedSec = ((performance.now() - startTime) / 1000).toFixed(2);
+                const refDate = latestRwDate || latestDmDate;
+                if (refDate) {
+                    document.getElementById('latest-date-badge').textContent = `Update Terakhir: ${formatTanggalID(refDate)} (${globalRawData.length} Hari • ${elapsedSec} dtk)`;
+                }
+
+                populateSelectors();
+                renderChart();
+		populateChemSelectors();
+		renderChemChart();
+                const now = new Date();
+                document.getElementById('last-sync').textContent = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WITA';
+                countdownSeconds = REFRESH_INTERVAL_SECONDS;
+
+            } catch (err) {
+                console.error(err);
+                errorBanner.classList.add('show');
+                document.getElementById('error-message').textContent = err.message;
+            }
+        }
+
+        function startAutoRefreshTimer() {
+            setInterval(() => {
+                countdownSeconds--;
+                if (countdownSeconds <= 0) {
+                    fetchAllData();
+                    countdownSeconds = REFRESH_INTERVAL_SECONDS;
+                }
+                const mins = Math.floor(countdownSeconds / 60).toString().padStart(2, '0');
+                const secs = (countdownSeconds % 60).toString().padStart(2, '0');
+                document.getElementById('countdown').textContent = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            fetchAllData();
+            startAutoRefreshTimer();
+        });
+                       function getChemDisplayValue(row, idx) {
+            if (currentChemUnit.startsWith('bo_')) {
+                let kgVal = 0;
+                if (currentChemUnit === 'bo_tot') kgVal = (row.tot && row.tot[idx]) || 0;
+                else if (currentChemUnit === 'bo_1') kgVal = (row.b1 && row.b1[idx]) || 0;
+                else if (currentChemUnit === 'bo_2') kgVal = (row.b2 && row.b2[idx]) || 0;
+
+                if (currentChemMode === 'kg') return kgVal;
+                return (row.value && row.value > 0) ? ((kgVal * 1000) / row.value) : 0;
+            }
+
+            const ratioGrM3 = (row.chems && row.chems[idx]) || 0;
+            if (currentChemMode === 'kg') {
+                return (ratioGrM3 * (row.value || 0)) / 1000;
+            }
+            return ratioGrM3;
+        }
+
+                function setChemMode(mode) {
+            if ((currentChemUnit === 'bo_1' || currentChemUnit === 'bo_2') && mode === 'ratio') return;
+            currentChemMode = mode;
+            document.getElementById('btn-chem-mode-ratio').className = (mode === 'ratio') ? 'seg-btn active-dark' : 'seg-btn';
+            document.getElementById('btn-chem-mode-kg').className = (mode === 'kg') ? 'seg-btn active-dark' : 'seg-btn';
+
+            const unitName = currentChemUnit === 'rw' ? 'Raw Water' : (currentChemUnit === 'dm' ? 'Demin Water' : (currentChemUnit === 'bo_tot' ? 'Total Boiler #1 & #2' : (currentChemUnit === 'bo_1' ? 'Boiler #1' : 'Boiler #2')));
+            const titleEl = document.getElementById('chem-main-title');
+            titleEl.textContent = (mode === 'kg')
+                ? `Pemakaian Bahan Kimia Aktual - ${unitName} (Kg/Hari)`
+                : `Rasio Pemakaian Bahan Kimia - ${unitName} (gram/m³)`;
+
+            populateChemSelectors();
+            renderChemChart();
+        }
+
+                function populateChemSelectors() {
+            let activeData = globalRawData;
+            let headers = globalRawChemHeaders;
+            if (currentChemUnit === 'dm') {
+                activeData = globalDeminData;
+                headers = globalDeminChemHeaders;
+            } else if (currentChemUnit.startsWith('bo_')) {
+                activeData = globalBoilerData;
+                headers = globalBoilerChemHeaders;
+            }
+            const selectEl = document.getElementById('chem-type-select');
+            if (!selectEl) return;
+
+            const unitLabel = currentChemMode === 'kg' ? 'Kg/hari' : 'gram/m³';
+            const prevVal = selectEl.value;
+            selectEl.innerHTML = `<option value="all">Semua Chemical (${headers.join(', ')})</option>`;
+            headers.forEach((h, idx) => {
+                selectEl.innerHTML += `<option value="${idx}">${h} (${unitLabel})</option>`;
+            });
+
+            if (prevVal && Array.from(selectEl.options).some(o => o.value === prevVal)) {
+                selectEl.value = prevVal;
+            } else {
+                selectEl.value = '0';
+            }
+
+            if (activeData.length > 0) {
+                const latestDate = activeData[activeData.length - 1].date;
+                const startDate = activeData[Math.max(0, activeData.length - 14)].date;
+                const sIn = document.getElementById('chem-custom-start');
+                const eIn = document.getElementById('chem-custom-end');
+                if (!sIn.value) sIn.value = toInputDateStr(startDate);
+                if (!eIn.value) eIn.value = toInputDateStr(latestDate);
+            }
+        }
+
+                function setChemUnit(unit) {
+            currentChemUnit = unit;
+            ['rw', 'dm', 'bo_tot', 'bo_1', 'bo_2'].forEach(u => {
+                const btn = document.getElementById('btn-chem-' + u);
+                if (btn) btn.className = (u === unit) ? 'seg-btn active-blue' : 'seg-btn';
+            });
+
+            const btnRatio = document.getElementById('btn-chem-mode-ratio');
+            const btnKg = document.getElementById('btn-chem-mode-kg');
+
+            if (unit === 'bo_1' || unit === 'bo_2') {
+                currentChemMode = 'kg';
+                if (btnRatio) {
+                    btnRatio.disabled = true;
+                    btnRatio.style.opacity = '0.45';
+                    btnRatio.style.cursor = 'not-allowed';
+                    btnRatio.className = 'seg-btn';
+                }
+                if (btnKg) btnKg.className = 'seg-btn active-dark';
+            } else {
+                if (btnRatio) {
+                    btnRatio.disabled = false;
+                    btnRatio.style.opacity = '1';
+                    btnRatio.style.cursor = 'pointer';
+                    btnRatio.className = (currentChemMode === 'ratio') ? 'seg-btn active-dark' : 'seg-btn';
+                }
+                if (btnKg) btnKg.className = (currentChemMode === 'kg') ? 'seg-btn active-dark' : 'seg-btn';
+            }
+
+            populateChemSelectors();
+            renderChemChart();
+        }
+
+        function setChemRange(range) {
+            currentChemRange = range;
+            ['7d', '30d', 'custom'].forEach(r => {
+                const btn = document.getElementById(`btn-chem-range-${r}`);
+                btn.className = (r === range) ? 'seg-btn active-dark' : 'seg-btn';
+            });
+            document.getElementById('ctrl-chem-custom').classList.toggle('hidden', range !== 'custom');
+            renderChemChart();
+        }
+                function renderChemChart() {
+            let activeData = globalRawData;
+            let headers = globalRawChemHeaders;
+            let unitTitle = 'Raw Water';
+            if (currentChemUnit === 'dm') {
+                activeData = globalDeminData;
+                headers = globalDeminChemHeaders;
+                unitTitle = 'Demin Water';
+            } else if (currentChemUnit.startsWith('bo_')) {
+                activeData = globalBoilerData;
+                headers = globalBoilerChemHeaders;
+                if (currentChemUnit === 'bo_tot') unitTitle = 'Total Boiler #1 & #2';
+                else if (currentChemUnit === 'bo_1') unitTitle = 'Boiler #1';
+                else if (currentChemUnit === 'bo_2') unitTitle = 'Boiler #2';
+            }
+            const titleEl = document.getElementById('chem-main-title');
+            if (titleEl) {
+                const suffix = currentChemMode === 'kg' ? '(Kg/Hari)' : '(gram/m³)';
+                const prefix = currentChemMode === 'kg' ? 'Pemakaian Bahan Kimia Aktual' : 'Rasio Pemakaian Bahan Kimia';
+                titleEl.textContent = `${prefix} - ${unitTitle} ${suffix}`;
+            }
+		const selectedType = document.getElementById('chem-type-select').value;
+            const summaryContainer = document.getElementById('chem-summary');
+            const subTitleEl = document.getElementById('chem-sub-title');
+
+            if (!activeData || activeData.length === 0) return;
+
+            const isKg = currentChemMode === 'kg';
+            const shortUnit = isKg ? 'Kg' : 'gr/m³';
+            const fullUnit = isKg ? 'Kg/hari' : 'gram/m³';
+            const descPrefix = isKg ? 'Pemakaian aktual (Kg/hari)' : 'Dosis spesifik (gram/m³)';
+
+            let filtered = [];
+            if (currentChemRange === '7d') {
+                filtered = activeData.slice(-7);
+                subTitleEl.textContent = `${descPrefix} selama 7 hari terakhir.`;
+            } else if (currentChemRange === '30d') {
+                filtered = activeData.slice(-30);
+                subTitleEl.textContent = `${descPrefix} selama 30 hari terakhir.`;
+            } else if (currentChemRange === 'custom') {
+                const sVal = document.getElementById('chem-custom-start').value;
+                const eVal = document.getElementById('chem-custom-end').value;
+                if (sVal && eVal) {
+                    const sP = sVal.split('-'), eP = eVal.split('-');
+                    const sDate = new Date(parseInt(sP[0]), parseInt(sP[1]) - 1, parseInt(sP[2]));
+                    const eDate = new Date(parseInt(eP[0]), parseInt(eP[1]) - 1, parseInt(eP[2]));
+                    filtered = activeData.filter(d => d.date >= sDate && d.date <= eDate);
+                    subTitleEl.textContent = `${descPrefix} periode ${formatTanggalID(sDate)} s/d ${formatTanggalID(eDate)}.`;
+                }
+            }
+
+            const labels = filtered.map(d => formatTanggalShort(d.date));
+            const palette = ['#2563eb', '#0d9488', '#d97706', '#e11d48', '#7c3aed'];
+            let datasets = [];
+
+            if (selectedType === 'all') {
+                headers.forEach((hName, idx) => {
+                    datasets.push({
+                        label: `${hName} (${shortUnit})`,
+                        data: filtered.map(d => getChemDisplayValue(d, idx)),
+                        borderColor: palette[idx % palette.length],
+                        backgroundColor: 'transparent',
+                        borderWidth: 2,
+                        pointRadius: filtered.length > 45 ? 1.5 : 3,
+                        tension: 0.25
+                    });
+                });
+
+                summaryContainer.innerHTML = headers.map((hName, idx) => {
+                    const vals = filtered.map(d => getChemDisplayValue(d, idx));
+                    const total = vals.reduce((a, b) => a + b, 0);
+                    const avg = vals.length ? total / vals.length : 0;
+                    return '<div class="summary-pill">' +
+                        '<div class="summary-pill-label">' + (isKg ? 'Total ' : 'Rata-Rata ') + hName + '</div>' +
+                        '<div class="summary-pill-val" style="color:' + palette[idx % palette.length] + ';">' + formatNum(isKg ? total : avg) + ' ' + shortUnit + '</div>' +
+                        (isKg ? '<div class="summary-pill-sub">Rata-rata: ' + formatNum(avg) + ' Kg/hr</div>' : '') +
+                        '</div>';
+                }).join('');
+            } else {
+                const idx = parseInt(selectedType, 10);
+                const hName = headers[idx] || 'Chemical';
+                const color = palette[idx % palette.length];
+                const vals = filtered.map(d => getChemDisplayValue(d, idx));
+
+                datasets = [{
+                    label: `${isKg ? 'Pemakaian' : 'Rasio'} ${hName} (${fullUnit})`,
+                    data: vals,
+                    borderColor: color,
+                    backgroundColor: color + '1F',
+                    borderWidth: 2.5,
+                    pointRadius: filtered.length > 45 ? 2 : 4,
+                    fill: true,
+                    tension: 0.25
+                }];
+
+                if (vals.length > 0) {
+                    const total = vals.reduce((a, b) => a + b, 0);
+                    const avg = total / vals.length;
+                    const max = Math.max(...vals);
+                    const min = Math.min(...vals);
+                    const latest = vals[vals.length - 1];
+
+                    const firstPill = isKg
+                        ? '<div class="summary-pill"><div class="summary-pill-label">Total Terpakai (' + filtered.length + ' Hari)</div><div class="summary-pill-val" style="color:' + color + ';">' + formatNum(total) + ' Kg</div><div class="summary-pill-sub">Terakhir: ' + formatNum(latest) + ' Kg/hr</div></div>'
+                        : '<div class="summary-pill"><div class="summary-pill-label">Dosis Terakhir (' + hName + ')</div><div class="summary-pill-val" style="color:' + color + ';">' + formatNum(latest) + ' gr/m³</div></div>';
+
+                    summaryContainer.innerHTML = firstPill +
+                        '<div class="summary-pill"><div class="summary-pill-label">' + (isKg ? 'Rata-Rata Harian' : 'Rata-Rata Dosis') + '</div><div class="summary-pill-val">' + formatNum(avg) + ' ' + shortUnit + '</div></div>' +
+                        '<div class="summary-pill"><div class="summary-pill-label">Tertinggi di Rentang Ini</div><div class="summary-pill-val" style="color:#059669;">' + formatNum(max) + ' ' + shortUnit + '</div></div>' +
+                        '<div class="summary-pill"><div class="summary-pill-label">Terendah di Rentang Ini</div><div class="summary-pill-val" style="color:#e11d48;">' + formatNum(min) + ' ' + shortUnit + '</div></div>';
+                } else {
+                    summaryContainer.innerHTML = '<div class="summary-pill"><div class="summary-pill-label">Tidak ada data pada rentang ini.</div></div>';
+                }
+            }
+
+            const ctx = document.getElementById('chemicalRatioChart').getContext('2d');
+            if (chemChartInstance) chemChartInstance.destroy();
+
+            chemChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: { labels: labels, datasets: datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { usePointStyle: true, font: { size: 12, weight: '600' } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `${context.dataset.label}: ${formatNum(context.parsed.y)} ${fullUnit}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 11 }, maxRotation: 45, minRotation: 0 }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: {
+                                font: { size: 11 },
+                                callback: function(value) { return formatNum(value) + ' ' + shortUnit; }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        // ================= LOGIKA TAB 2: STOK BAHAN KIMIA =================
+        function switchMainTab(tabName) {
+            const tabWater = document.getElementById('tab-water');
+            const tabChem = document.getElementById('tab-chem');
+            const btnWater = document.getElementById('nav-tab-water');
+            const btnChem = document.getElementById('nav-tab-chem');
+
+            if (tabName === 'water') {
+                tabWater.classList.remove('hidden');
+                tabChem.classList.add('hidden');
+                btnWater.classList.add('active');
+                btnChem.classList.remove('active');
+            } else if (tabName === 'chem') {
+                tabWater.classList.add('hidden');
+                tabChem.classList.remove('hidden');
+                btnWater.classList.remove('active');
+                btnChem.classList.add('active');
+                if (invChartInstance) invChartInstance.resize();
+            }
+        }
+
+        function parseInvDate(dStr) {
+            if (!dStr) return null;
+            const p = String(dStr).split('-');
+            if (p.length === 3) return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+            return new Date(dStr);
+        }
+
+        function calcAvgDailyUsage30d(unitKey, chemIdx, chemName) {
+            const invUnit = globalChemInventory?.[unitKey];
+            if (!invUnit || !invUnit.series || invUnit.series.length === 0) return 0;
+
+            if (unitKey === 'raw' && globalRawData.length > 0) {
+                const mapIdx = new Array(0, 1, 3);
+                const rawChemIdx = mapIdx[chemIdx];
+                if (rawChemIdx !== undefined) {
+                    const last30 = globalRawData.slice(-30);
+                    const totalKg = last30.reduce((sum, r) => sum + (((r.chems[rawChemIdx] ?? 0) * (r.value || 0)) / 1000), 0);
+                    return last30.length > 0 ? totalKg / last30.length : 0;
+                }
+            }
+
+            if (unitKey === 'boiler') {
+                const last30 = invUnit.series.slice(-30);
+                const totalKg = last30.reduce((sum, r) => sum + (r.c?.[chemIdx] ?? 0), 0);
+                return last30.length > 0 ? totalKg / last30.length : 0;
+            }
+
+            if (/cleaner|cartridge/i.test(chemName)) return null;
+
+            const last30 = invUnit.series.slice(-30);
+            if (last30.length < 2) return 0;
+            let totalOut = 0;
+            for (let i = 1; i < last30.length; i++) {
+                const prevStock = last30[i - 1].s[chemIdx] ?? 0;
+                const currStock = last30[i].s[chemIdx] ?? 0;
+                const arrived = last30[i].a[chemIdx] ?? 0;
+                const used = (prevStock + arrived) - currStock;
+                if (used > 0) totalOut += used;
+            }
+            return totalOut / (last30.length - 1);
+        }
+
+        function getHopStatus(hopDays) {
+            if (hopDays === null) return { cls: 'hop-neutral', text: 'Stok Saja' };
+            if (!isFinite(hopDays) || hopDays > 999) return { cls: 'hop-safe', text: '> 999 Hari' };
+            if (hopDays < 30) return { cls: 'hop-crit', text: `${Math.round(hopDays)} Hari (Kritis)` };
+            if (hopDays <= 60) return { cls: 'hop-warn', text: `${Math.round(hopDays)} Hari (Waspada)` };
+            return { cls: 'hop-safe', text: `${Math.round(hopDays)} Hari (Aman)` };
+        }
+
+        function findLastArrival(series, chemIdx) {
+            for (let i = series.length - 1; i >= 0; i--) {
+                const qty = series[i].a[chemIdx] ?? 0;
+                if (qty > 0) {
+                    const dt = parseInvDate(series[i].d);
+                    return `${formatNum(qty)} kg (${formatTanggalShort(dt)})`;
+                }
+            }
+            return 'Belum ada data masuk';
+        }
+        function buildChemItemRow(titleText, subText, rightTopText, badgeClass, badgeText, rowExtraClass) {
+            const rowDiv = document.createElement('div');
+            rowDiv.className = rowExtraClass ? `chem-row ${rowExtraClass}` : 'chem-row';
+
+            const leftDiv = document.createElement('div');
+            const nameDiv = document.createElement('div');
+            nameDiv.className = 'chem-name';
+            nameDiv.textContent = titleText;
+            const subDiv = document.createElement('div');
+            subDiv.className = 'chem-sub';
+            subDiv.textContent = subText;
+            leftDiv.appendChild(nameDiv);
+            leftDiv.appendChild(subDiv);
+
+            const rightDiv = document.createElement('div');
+            rightDiv.className = 'chem-val-wrap';
+            if (rightTopText) {
+                const numDiv = document.createElement('div');
+                numDiv.className = 'chem-stock-num';
+                numDiv.textContent = rightTopText;
+                rightDiv.appendChild(numDiv);
+            }
+            const badgeSpan = document.createElement('span');
+            badgeSpan.className = `hop-badge ${badgeClass}`;
+            badgeSpan.textContent = badgeText;
+            rightDiv.appendChild(badgeSpan);
+
+            rowDiv.appendChild(leftDiv);
+            rowDiv.appendChild(rightDiv);
+            return rowDiv;
+        }
+
+        function setInvUnit(unit) {
+            currentInvUnit = unit;
+            ['raw', 'demin', 'boiler'].forEach(u => {
+                const btn = document.getElementById(`btn-inv-unit-${u}`);
+                btn.className = (u === unit) ? 'seg-btn active-blue' : 'seg-btn';
+            });
+            populateInvSelectors();
+            renderInvChart();
+        }
+
+        function setInvRange(range) {
+            currentInvRange = range;
+            ['30d', '90d', 'all'].forEach(r => {
+                const btn = document.getElementById(`btn-inv-range-${r}`);
+                btn.className = (r === range) ? 'seg-btn active-dark' : 'seg-btn';
+            });
+            renderInvChart();
+        }
+
+        function populateInvSelectors() {
+            const selectEl = document.getElementById('inv-chem-select');
+            const dataObj = globalChemInventory?.[currentInvUnit];
+            if (!selectEl || !dataObj) return;
+
+            selectEl.innerHTML = '';
+            dataObj.headers.forEach((h, idx) => {
+                const opt = document.createElement('option');
+                opt.value = String(idx);
+                opt.textContent = h;
+                selectEl.appendChild(opt);
+            });
+            selectEl.value = '0';
+        }
+        function initChemInventoryTab() {
+            if (!globalChemInventory) return;
+
+            const units = [
+                { key: 'raw', label: 'Raw Water', dateId: 'inv-rw-date', listId: 'inv-rw-list' },
+                { key: 'demin', label: 'Demin & RO', dateId: 'inv-dm-date', listId: 'inv-dm-list' },
+                { key: 'boiler', label: 'Boiler #1 & #2', dateId: 'inv-bo-date', listId: 'inv-bo-list' }
+            ];
+            const warnings = [];
+
+                        // Batas maksimal tanggal: H-1 (kemarin) dari tanggal berjalan saat ini
+            const yesterday = new Date();
+            yesterday.setHours(23, 59, 59, 999);
+            yesterday.setDate(yesterday.getDate() - 1);
+
+            units.forEach(u => {
+                const dataObj = globalChemInventory[u.key];
+                const dateEl = document.getElementById(u.dateId);
+                const listEl = document.getElementById(u.listId);
+
+                const validSeries = (dataObj?.series || []).filter(r => {
+                    const dt = parseInvDate(r.d);
+                    return dt && dt <= yesterday;
+                });
+
+                if (validSeries.length === 0) {
+                    dateEl.textContent = 'Data belum tersedia';
+                    listEl.textContent = 'Tidak ada data pada sheet.';
+                    return;
+                }
+
+                // Simpan series yang sudah terfilter H-1 agar dipakai juga oleh grafik & rata-rata 30 hari
+                dataObj.series = validSeries;
+                const latestRow = validSeries[validSeries.length - 1];
+                dateEl.textContent = `Update: ${formatTanggalID(parseInvDate(latestRow.d))}`;
+                listEl.innerHTML = '';
+
+                dataObj.headers.forEach((hName, idx) => {
+                    const stockVal = latestRow.s[idx] ?? 0;
+                    const avgDaily = calcAvgDailyUsage30d(u.key, idx, hName);
+                    const isNoHop = (avgDaily === null);
+                    const hopDays = isNoHop ? null : (avgDaily > 0 ? stockVal / avgDaily : Infinity);
+                    const badge = getHopStatus(hopDays);
+                    const unitSatuan = /cartridge/i.test(hName) ? 'pcs' : 'kg';
+
+                    if (!isNoHop && isFinite(hopDays) && hopDays <= 60) {
+                        warnings.push({
+                            unit: u.label, name: hName, stock: stockVal, hop: hopDays,
+                            lastIn: findLastArrival(dataObj.series, idx), isCrit: hopDays < 30
+                        });
+                    }
+
+                    const subText = isNoHop ? 'Monitoring stok fisik' : `Pemakaian 30h: ${formatNum(avgDaily)} kg/hr`;
+                    listEl.appendChild(buildChemItemRow(hName, subText, `${formatNum(stockVal)} ${unitSatuan}`, badge.cls, badge.text, ''));
+                });
+            });
+
+            const warnCountEl = document.getElementById('inv-warn-count');
+            const warnListEl = document.getElementById('inv-warn-list');
+            warnings.sort((a, b) => a.hop - b.hop);
+            warnListEl.innerHTML = '';
+
+            if (warnings.length === 0) {
+                warnCountEl.textContent = 'Semua stok aman (> 60 hari)';
+                warnListEl.appendChild(buildChemItemRow('Stok Bahan Kimia Aman', 'Tidak ada item di bawah 60 HOP', '', 'hop-safe', 'Aman', ''));
+            } else {
+                const critCount = warnings.filter(w => w.isCrit).length;
+                warnCountEl.textContent = `${critCount} Kritis (<30h), ${warnings.length - critCount} Waspada (30–60h)`;
+                warnings.forEach(w => {
+                    const subText = `Stok: ${formatNum(w.stock)} kg • Masuk terakhir: ${w.lastIn}`;
+                    warnListEl.appendChild(buildChemItemRow(`${w.name} (${w.unit})`, subText, '', w.isCrit ? 'hop-crit' : 'hop-warn', `${Math.round(w.hop)} Hari`, w.isCrit ? 'warn-row-crit' : 'warn-row-warn'));
+                });
+            }
+
+            populateInvSelectors();
+            renderInvChart();
+        }
+        function addSummaryPill(container, labelText, valText, valColor) {
+            const pill = document.createElement('div');
+            pill.className = 'summary-pill';
+            const lbl = document.createElement('div');
+            lbl.className = 'summary-pill-label';
+            lbl.textContent = labelText;
+            const val = document.createElement('div');
+            val.className = 'summary-pill-val';
+            if (valColor) val.style.color = valColor;
+            val.textContent = valText;
+            pill.appendChild(lbl);
+            pill.appendChild(val);
+            container.appendChild(pill);
+        }
+
+        function renderInvChart() {
+            const dataObj = globalChemInventory?.[currentInvUnit];
+            const selectEl = document.getElementById('inv-chem-select');
+            const summaryEl = document.getElementById('inv-chart-summary');
+            if (!dataObj || !dataObj.series || dataObj.series.length === 0) return;
+
+            const idx = parseInt(selectEl.value || '0', 10);
+            const chemName = dataObj.headers[idx] || 'Chemical';
+            const unitSatuan = /cartridge/i.test(chemName) ? 'pcs' : 'kg';
+
+            let filtered = dataObj.series;
+            if (currentInvRange === '30d') filtered = dataObj.series.slice(-30);
+            else if (currentInvRange === '90d') filtered = dataObj.series.slice(-90);
+
+            const labels = filtered.map(r => formatTanggalShort(parseInvDate(r.d)));
+            const stockVals = filtered.map(r => r.s[idx] ?? 0);
+            const arrivalVals = filtered.map(r => r.a[idx] ?? 0);
+
+            const latestStock = stockVals[stockVals.length - 1] ?? 0;
+            const totalArrived = arrivalVals.reduce((a, b) => a + b, 0);
+            const avgDaily = calcAvgDailyUsage30d(currentInvUnit, idx, chemName);
+            const hopText = (avgDaily === null)
+                ? 'N/A (Stok Fisik)'
+                : (avgDaily > 0 ? `${Math.round(latestStock / avgDaily)} Hari` : '> 999 Hari');
+
+            summaryEl.innerHTML = '';
+            addSummaryPill(summaryEl, `Sisa Stok Terakhir (${chemName})`, `${formatNum(latestStock)} ${unitSatuan}`, '#2563eb');
+            addSummaryPill(summaryEl, 'Estimasi Ketahanan (HOP)', hopText, '#0d9488');
+            addSummaryPill(summaryEl, `Total Kedatangan (${filtered.length} Hari)`, `${formatNum(totalArrived)} ${unitSatuan}`, '#059669');
+            addSummaryPill(summaryEl, 'Rata-Rata Pakai (30 Hari)', avgDaily === null ? '-' : `${formatNum(avgDaily)} kg/hr`, null);
+
+            const ctx = document.getElementById('chemInventoryChart').getContext('2d');
+            if (invChartInstance) invChartInstance.destroy();
+
+            invChartInstance = new Chart(ctx, {
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            type: 'line',
+                            label: `Sisa Stok (${unitSatuan})`,
+                            data: stockVals,
+                            borderColor: '#2563eb',
+                            backgroundColor: 'rgba(37, 99, 235, 0.12)',
+                            borderWidth: 2.5,
+                            pointRadius: filtered.length > 45 ? 1.5 : 3.5,
+                            fill: true,
+                            tension: 0.25,
+                            yAxisID: 'y'
+                        },
+                        {
+                            type: 'bar',
+                            label: `Kedatangan / Masuk (${unitSatuan})`,
+                            data: arrivalVals,
+                            backgroundColor: '#10b981',
+                            borderRadius: 4,
+                            barPercentage: 0.6,
+                            yAxisID: 'y'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'top', labels: { usePointStyle: true, font: { size: 12, weight: '600' } } },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `${context.dataset.label}: ${formatNum(context.parsed.y)} ${unitSatuan}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { font: { size: 11 }, maxRotation: 45, minRotation: 0 } },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: { font: { size: 11 }, callback: function(v) { return formatNum(v) + ' ' + unitSatuan; } }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
