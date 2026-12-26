@@ -523,7 +523,7 @@
         <div class="tabs-container">
             <button id="nav-tab-water" onclick="switchMainTab('water')" class="tab-btn active">1. Produksi &amp; Pemakaian Air</button>
             <button id="nav-tab-chem" onclick="switchMainTab('chem')" class="tab-btn">2. Stok Bahan Kimia</button>
-            <button onclick="alert('Tab 3 (Kualitas Air) akan dibuat pada tahap berikutnya.')" class="tab-btn">3. Kualitas Air (Segera)</button>
+            <button id="nav-tab-quality" onclick="switchMainTab('quality')" class="tab-btn">3. Kualitas Air</button>
         </div>
     </div>
 </nav>
@@ -877,6 +877,69 @@
         </section>
     </div>
     <!-- ================= AKHIR TAB 2 ================= -->
+  <!-- ==================== TAB 3: KUALITAS AIR ==================== -->
+  <div id="tab-quality" class="hidden">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+      <div style="font-size:13px; color:#64748b;">
+        Evaluasi Anomali Parameter Kritis (<strong>3 Hari Terakhir</strong>) &bull; Data Terakhir: <strong id="wq-latest-date">-</strong>
+      </div>
+    </div>
+
+    <!-- 3 KARTU PARAMETER DI LUAR BATAS (EXCEPTION-BASED) -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:16px; margin-bottom:20px;">
+      <!-- Kartu 1: Pretreatment & RO -->
+      <div class="card" style="padding:16px; border-radius:12px; background:#fff; border:1px solid #e2e8f0;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="margin:0; font-size:15px; color:#0f172a;">1. Pretreatment &amp; RO</h3>
+          <span id="wq-badge-pretreat" style="font-size:11px; padding:3px 8px; border-radius:999px; background:#dcfce7; color:#166534;">Memuat...</span>
+        </div>
+        <div style="font-size:11px; color:#64748b; margin-bottom:10px;">Clarifier (BD–BG), MMF (BK–BL), BWRO (BS–BT)</div>
+        <div id="wq-list-pretreat" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+
+      <!-- Kartu 2: Demin Water (Mixed Bed) -->
+      <div class="card" style="padding:16px; border-radius:12px; background:#fff; border:1px solid #e2e8f0;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="margin:0; font-size:15px; color:#0f172a;">2. Demin Water (Mixed Bed)</h3>
+          <span id="wq-badge-demin" style="font-size:11px; padding:3px 8px; border-radius:999px; background:#dcfce7; color:#166534;">Memuat...</span>
+        </div>
+        <div style="font-size:11px; color:#64748b; margin-bottom:10px;">Outlet Mixed Bed: pH, SC, Silika (BU–BW)</div>
+        <div id="wq-list-demin" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+
+      <!-- Kartu 3: Internal Treatment (#1 & #2) -->
+      <div class="card" style="padding:16px; border-radius:12px; background:#fff; border:1px solid #e2e8f0;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="margin:0; font-size:15px; color:#0f172a;">3. Internal Treatment (#1 &amp; #2)</h3>
+          <span id="wq-badge-internal" style="font-size:11px; padding:3px 8px; border-radius:999px; background:#dcfce7; color:#166534;">Memuat...</span>
+        </div>
+        <div style="font-size:11px; color:#64748b; margin-bottom:10px;">Condensate, Feed Water, Boiler Water, SH Steam</div>
+        <div id="wq-list-internal" style="display:flex; flex-direction:column; gap:8px; max-height:260px; overflow-y:auto;"></div>
+      </div>
+    </div>
+
+    <!-- BAGIAN GRAFIK TREN HARIAN -->
+    <div class="card" style="padding:18px; border-radius:12px; background:#fff; border:1px solid #e2e8f0;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0; font-size:15px; color:#0f172a;">Tren Rata-Rata Harian Parameter Kualitas Air</h3>
+          <div id="wq-chart-spec" style="font-size:12px; color:#64748b; margin-top:2px;">Standar Batas Aman: -</div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <select id="wq-param-select" onchange="renderWaterQualityChart()" style="padding:6px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:13px;"></select>
+          <select id="wq-days-select" onchange="renderWaterQualityChart()" style="padding:6px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:13px;">
+            <option value="14">14 Hari Terakhir</option>
+            <option value="30" selected>30 Hari Terakhir</option>
+            <option value="60">60 Hari Terakhir</option>
+            <option value="120">120 Hari Terakhir</option>
+          </select>
+        </div>
+      </div>
+      <div style="position:relative; height:300px; width:100%;">
+        <canvas id="wqTrendChart"></canvas>
+      </div>
+    </div>
+  </div>
 </main>
 
     <script>
@@ -889,10 +952,12 @@
         let globalDeminData = [];
         let globalBoilerData = [];
         let globalBoilerChemHeaders = ['Tri Sodium Phosphate', 'Neutralizing Amine', 'Oxygen Scavenger'];
-	let globalChemInventory = null;
+		let globalChemInventory = null;
         let currentInvUnit = 'raw';
         let currentInvRange = '30d';
         let invChartInstance = null;
+    	let globalWaterQuality = null;
+    	let wqChartInstance = null;
 
         let currentMetric = 'rw';
         let currentMode = '30d';
@@ -1581,7 +1646,8 @@
                 analyzeTankStocks(globalRawData, globalDeminData);
                 globalChemInventory = payload.chemInventory || null;
                 initChemInventoryTab();
-
+    globalWaterQuality = payload.waterQuality || null;
+    initWaterQualityTab();
                 const elapsedSec = ((performance.now() - startTime) / 1000).toFixed(2);
                 const refDate = latestRwDate || latestDmDate;
                 if (refDate) {
@@ -1888,25 +1954,29 @@
             });
         }
         // ================= LOGIKA TAB 2: STOK BAHAN KIMIA =================
-        function switchMainTab(tabName) {
-            const tabWater = document.getElementById('tab-water');
-            const tabChem = document.getElementById('tab-chem');
-            const btnWater = document.getElementById('nav-tab-water');
-            const btnChem = document.getElementById('nav-tab-chem');
+       function switchMainTab(tabName) {
+  const tabWater = document.getElementById('tab-water');
+  const tabChem = document.getElementById('tab-chem');
+  const tabQuality = document.getElementById('tab-quality');
+  const btnWater = document.getElementById('nav-tab-water');
+  const btnChem = document.getElementById('nav-tab-chem');
+  const btnQuality = document.getElementById('nav-tab-quality');
 
-            if (tabName === 'water') {
-                tabWater.classList.remove('hidden');
-                tabChem.classList.add('hidden');
-                btnWater.classList.add('active');
-                btnChem.classList.remove('active');
-            } else if (tabName === 'chem') {
-                tabWater.classList.add('hidden');
-                tabChem.classList.remove('hidden');
-                btnWater.classList.remove('active');
-                btnChem.classList.add('active');
-                if (invChartInstance) invChartInstance.resize();
-            }
-        }
+  [tabWater, tabChem, tabQuality].forEach(el => { if (el) el.classList.add('hidden'); });
+  [btnWater, btnChem, btnQuality].forEach(el => { if (el) el.classList.remove('active'); });
+
+  if (tabName === 'water') {
+    tabWater.classList.remove('hidden');
+    btnWater.classList.add('active');
+  } else if (tabName === 'chem') {
+    tabChem.classList.remove('hidden');
+    btnChem.classList.add('active');
+  } else if (tabName === 'quality') {
+    tabQuality.classList.remove('hidden');
+    btnQuality.classList.add('active');
+    if (wqChartInstance) wqChartInstance.resize();
+  }
+}
 
         function parseInvDate(dStr) {
             if (!dStr) return null;
@@ -2211,6 +2281,154 @@
                 }
             });
         }
+	    // ==================== LOGIKA TAB 3: KUALITAS AIR ====================
+    function initWaterQualityTab() {
+      const wq = globalWaterQuality;
+      const latestEl = document.getElementById('wq-latest-date');
+      if (!wq || !wq.foundSheet || !wq.latestDate) {
+        if (latestEl) latestEl.textContent = 'Belum ada data di sheet Input Kualitas';
+        ['pretreat', 'demin', 'internal'].forEach(key => renderWqCardList(key, []));
+        return;
+      }
+
+      if (latestEl) latestEl.textContent = wq.latestDate;
+
+      // 1. Render isi 3 kartu berdasarkan parameter di luar batas (3 hari terakhir)
+      const oos = wq.outOfSpec || {};
+      renderWqCardList('pretreat', oos.pretreat || []);
+      renderWqCardList('demin', oos.demin || []);
+      renderWqCardList('internal', oos.internal || []);
+
+      // 2. Isi dropdown parameter untuk grafik tren harian
+      const sel = document.getElementById('wq-param-select');
+      if (sel && Array.isArray(wq.params)) {
+        const prevVal = sel.value;
+        sel.innerHTML = '';
+        const groups = {};
+        wq.params.forEach((p, idx) => {
+          if (!groups[p.group]) {
+            const og = document.createElement('optgroup');
+            og.label = p.group;
+            groups[p.group] = og;
+            sel.appendChild(og);
+          }
+          const opt = document.createElement('option');
+          opt.value = idx;
+          opt.textContent = p.name + (p.unit ? ' (' + p.unit + ')' : '');
+          groups[p.group].appendChild(opt);
+        });
+        if (prevVal !== '' && sel.querySelector(`option[value="${prevVal}"]`)) {
+          sel.value = prevVal;
+        }
+      }
+
+      renderWaterQualityChart();
+    }
+
+    function renderWqCardList(cardKey, items) {
+      const badge = document.getElementById('wq-badge-' + cardKey);
+      const listEl = document.getElementById('wq-list-' + cardKey);
+      if (!badge || !listEl) return;
+
+      if (!items || items.length === 0) {
+        badge.textContent = 'Aman (3 Hari)';
+        badge.style.background = '#dcfce7';
+        badge.style.color = '#166534';
+        listEl.innerHTML = `
+          <div style="padding:12px; border-radius:8px; background:#f0fdf4; border:1px solid #bbf7d0; color:#166534; font-size:13px; text-align:center;">
+            &#10003; Semua parameter dalam batas aman selama 3 hari terakhir.
+          </div>`;
+        return;
+      }
+
+      badge.textContent = items.length + ' Di Luar Batas';
+      badge.style.background = '#fee2e2';
+      badge.style.color = '#991b1b';
+
+      listEl.innerHTML = items.map(item => `
+        <div style="padding:10px 12px; border-radius:8px; background:#fef2f2; border:1px solid #fecaca;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <strong style="font-size:13px; color:#7f1d1d;">${item.name}</strong>
+            <span style="font-size:11px; font-weight:600; color:#b91c1c;">Batas: ${item.spec}</span>
+          </div>
+          <div style="font-size:12px; color:#991b1b; margin-top:4px;">
+            Terakhir: <strong>${item.latestVal}${item.unit ? ' ' + item.unit : ''}</strong> &bull; Puncak Anomali: <strong>${item.lastOosVal}${item.unit ? ' ' + item.unit : ''}</strong>
+          </div>
+          <div style="font-size:11px; color:#b91c1c; margin-top:2px;">
+            Terdeteksi ${item.oosCount}x di luar batas (terakhir: ${item.lastOosTime})
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderWaterQualityChart() {
+      const wq = globalWaterQuality;
+      const canvas = document.getElementById('wqTrendChart');
+      const sel = document.getElementById('wq-param-select');
+      const daysSel = document.getElementById('wq-days-select');
+      const specEl = document.getElementById('wq-chart-spec');
+      if (!wq || !canvas || !sel || sel.value === '') return;
+
+      const paramIdx = parseInt(sel.value, 10);
+      const param = wq.params[paramIdx];
+      if (!param) return;
+
+      if (specEl) specEl.textContent = 'Standar Batas Aman: ' + param.spec;
+
+      const daysLimit = daysSel ? parseInt(daysSel.value, 10) : 30;
+      const series = (wq.dailySeries || []).slice(-daysLimit);
+
+      const labels = series.map(r => `${String(r.d).padStart(2, '0')}/${String(r.m + 1).padStart(2, '0')}`);
+      const values = series.map(r => r.v[paramIdx]);
+
+      const datasets = [{
+        label: param.name + (param.unit ? ' (' + param.unit + ')' : ''),
+        data: values,
+        borderColor: '#0284c7',
+        backgroundColor: 'rgba(2, 132, 199, 0.12)',
+        borderWidth: 2,
+        tension: 0.25,
+        spanGaps: true,
+        fill: true,
+        pointRadius: 3
+      }];
+
+      if (param.max !== null) {
+        datasets.push({
+          label: 'Batas Maks (' + param.max + ')',
+          data: labels.map(() => param.max),
+          borderColor: '#ef4444',
+          borderDash: [5, 5],
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false
+        });
+      }
+      if (param.min !== null) {
+        datasets.push({
+          label: 'Batas Min (' + param.min + ')',
+          data: labels.map(() => param.min),
+          borderColor: '#f59e0b',
+          borderDash: [5, 5],
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false
+        });
+      }
+
+      if (wqChartInstance) wqChartInstance.destroy();
+      wqChartInstance = new Chart(canvas.getContext('2d'), {
+        type: 'line',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { position: 'top' } },
+          scales: { y: { beginAtZero: false } }
+        }
+      });
+    }
     </script>
 </body>
 </html>
