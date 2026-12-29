@@ -495,6 +495,32 @@
         .hop-neutral { background: #e2e8f0; color: #475569; }
         .warn-row-crit { background: #fef2f2; border-color: #fecaca; }
         .warn-row-warn { background: #fefce8; border-color: #fef08a; }
+		        /* CSS Khusus Kartu ke-5: Stok Keluar / Dipinjam */
+        .card-header-amber { background: linear-gradient(135deg, #b45309, #d97706); color: #ffffff; padding: 12px 14px; }
+        .grid-5 {
+            display: grid !important;
+            grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+            gap: 14px;
+            align-items: stretch;
+        }
+        @media (max-width: 1180px) {
+            .grid-5 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+        }
+        @media (max-width: 768px) {
+            .grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+        }
+        @media (max-width: 560px) {
+            .grid-5 { grid-template-columns: 1fr !important; }
+        }
+        .grid-5 .card-header-blue,
+        .grid-5 .card-header-teal,
+        .grid-5 .card-header-indigo,
+        .grid-5 .card-header-rose,
+        .grid-5 .card-header-amber { padding: 12px 14px; }
+        .grid-5 .card-title { font-size: 14.5px; }
+        .grid-5 .card-body { padding: 14px; }
+        .loan-row { background: #fffbeb; border-color: #fde68a; }
+        .hop-loan { background: #fef3c7; color: #b45309; }
     </style>
 </head>
 <body>
@@ -786,7 +812,7 @@
             </div>
         </div>
 
-        <div class="grid-4" style="margin-bottom: 24px;">
+                <div class="grid-5" style="margin-bottom: 24px;">
             <!-- KARTU 1: CHEMICAL RAW WATER -->
             <div class="card">
                 <div class="card-header-blue">
@@ -835,6 +861,19 @@
                 <div class="card-body">
                     <div id="inv-warn-list" class="chem-list">
                         <div class="chem-sub">Memuat peringatan...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KARTU 5: STOK KELUAR / DIPINJAM -->
+            <div class="card">
+                <div class="card-header-amber">
+                    <div class="card-title">Stok Keluar / Dipinjam</div>
+                    <div class="card-subtitle" id="inv-loan-count">Mengecek catatan pinjaman...</div>
+                </div>
+                <div class="card-body">
+                    <div id="inv-loan-list" class="chem-list">
+                        <div class="chem-sub">Memuat data pinjaman...</div>
                     </div>
                 </div>
             </div>
@@ -2103,7 +2142,7 @@
             });
             selectEl.value = '0';
         }
-        function initChemInventoryTab() {
+                function initChemInventoryTab() {
             if (!globalChemInventory) return;
 
             const units = [
@@ -2112,31 +2151,77 @@
                 { key: 'boiler', label: 'Boiler #1 & #2', dateId: 'inv-bo-date', listId: 'inv-bo-list' }
             ];
             const warnings = [];
+            const activeLoans = [];
 
-                        // Batas maksimal tanggal: H-1 (kemarin) dari tanggal berjalan saat ini
+            // Batas maksimal tanggal untuk stok harian: H-1 (kemarin)
             const yesterday = new Date();
             yesterday.setHours(23, 59, 59, 999);
             yesterday.setDate(yesterday.getDate() - 1);
+
+            // Batas maksimal tanggal untuk catatan pinjam/kembali: Hari ini (real-time)
+            const todayEnd = new Date();
+            todayEnd.setHours(23, 59, 59, 999);
 
             units.forEach(u => {
                 const dataObj = globalChemInventory[u.key];
                 const dateEl = document.getElementById(u.dateId);
                 const listEl = document.getElementById(u.listId);
 
-                const validSeries = (dataObj?.series || []).filter(r => {
+                const allSeriesUpToToday = (dataObj?.series || []).filter(r => {
                     const dt = parseInvDate(r.d);
-                    return dt && dt <= yesterday;
+                    return dt && dt <= todayEnd;
                 });
 
-                if (validSeries.length === 0) {
+                // 1. Hitung Saldo Pinjaman (Latar Merah = Pinjam, Latar Hijau = Pengembalian)
+                if (dataObj && Array.isArray(dataObj.headers)) {
+                    dataObj.headers.forEach((hName, idx) => {
+                        let totalBorrowed = 0;
+                        let totalReturned = 0;
+                        let lastBorrowDate = null;
+
+                        allSeriesUpToToday.forEach(row => {
+                            const val = row.a?.[idx] ?? 0;
+                            const bg = row.b?.[idx] || '';
+                            if (val !== 0 && bg === 'red') {
+                                totalBorrowed += Math.abs(val);
+                                lastBorrowDate = row.d;
+                            } else if (val !== 0 && bg === 'green') {
+                                totalReturned += Math.abs(val);
+                            }
+                        });
+
+                        const netLoan = totalBorrowed - totalReturned;
+                        if (netLoan > 0.001) {
+                            const unitSatuan = /cartridge/i.test(hName) ? 'pcs' : 'kg';
+                            activeLoans.push({
+                                unit: u.label,
+                                name: hName,
+                                balance: netLoan,
+                                totalReturned: totalReturned,
+                                lastDate: lastBorrowDate,
+                                satuan: unitSatuan
+                            });
+                        }
+                    });
+                }
+
+                // 2. Filter series untuk stok fisik (maksimal H-1 dan punya angka stok)
+                const validStockSeries = allSeriesUpToToday.filter(r => {
+                    const dt = parseInvDate(r.d);
+                    const hasStk = (r.hasStock !== undefined) ? r.hasStock : true;
+                    return dt && dt <= yesterday && hasStk;
+                });
+
+                if (validStockSeries.length === 0) {
                     dateEl.textContent = 'Data belum tersedia';
                     listEl.textContent = 'Tidak ada data pada sheet.';
                     return;
                 }
 
-                // Simpan series yang sudah terfilter H-1 agar dipakai juga oleh grafik & rata-rata 30 hari
-                dataObj.series = validSeries;
-                const latestRow = validSeries[validSeries.length - 1];
+                dataObj.series = validStockSeries;
+                dataObj.chartSeries = allSeriesUpToToday;
+
+                const latestRow = validStockSeries[validStockSeries.length - 1];
                 dateEl.textContent = `Update: ${formatTanggalID(parseInvDate(latestRow.d))}`;
                 listEl.innerHTML = '';
 
@@ -2151,7 +2236,7 @@
                     if (!isNoHop && isFinite(hopDays) && hopDays <= 60) {
                         warnings.push({
                             unit: u.label, name: hName, stock: stockVal, hop: hopDays,
-                            lastIn: findLastArrival(dataObj.series, idx), isCrit: hopDays < 30
+                            lastIn: findLastArrival(validStockSeries, idx), isCrit: hopDays < 30
                         });
                     }
 
@@ -2160,6 +2245,7 @@
                 });
             });
 
+            // 3. Render Kartu 4: Peringatan Stok Menipis
             const warnCountEl = document.getElementById('inv-warn-count');
             const warnListEl = document.getElementById('inv-warn-list');
             warnings.sort((a, b) => a.hop - b.hop);
@@ -2177,9 +2263,36 @@
                 });
             }
 
+            // 4. Render Kartu 5: Stok Keluar / Dipinjam
+            const loanCountEl = document.getElementById('inv-loan-count');
+            const loanListEl = document.getElementById('inv-loan-list');
+            loanListEl.innerHTML = '';
+
+            if (activeLoans.length === 0) {
+                loanCountEl.textContent = 'Tidak ada pinjaman aktif';
+                loanListEl.appendChild(buildChemItemRow('Semua Stok Terkendali', 'Tidak ada stok yang sedang dipinjam', '', 'hop-safe', 'Lunas', ''));
+            } else {
+                loanCountEl.textContent = `${activeLoans.length} item belum dikembalikan`;
+                activeLoans.forEach(item => {
+                    const tglStr = item.lastDate ? formatTanggalID(parseInvDate(item.lastDate)) : '-';
+                    const subText = `Tgl Pinjam: ${tglStr}` + (item.totalReturned > 0 ? ` • Sudah kembali: ${formatNum(item.totalReturned)} ${item.satuan}` : '');
+                    loanListEl.appendChild(
+                        buildChemItemRow(
+                            `${item.name} (${item.unit})`,
+                            subText,
+                            `-${formatNum(item.balance)} ${item.satuan}`,
+                            'hop-loan',
+                            'Dipinjam',
+                            'loan-row'
+                        )
+                    );
+                });
+            }
+
             populateInvSelectors();
             renderInvChart();
         }
+
         function addSummaryPill(container, labelText, valText, valColor) {
             const pill = document.createElement('div');
             pill.className = 'summary-pill';
@@ -2194,27 +2307,43 @@
             pill.appendChild(val);
             container.appendChild(pill);
         }
-
         function renderInvChart() {
             const dataObj = globalChemInventory?.[currentInvUnit];
             const selectEl = document.getElementById('inv-chem-select');
             const summaryEl = document.getElementById('inv-chart-summary');
-            if (!dataObj || !dataObj.series || dataObj.series.length === 0) return;
+            const sourceSeries = dataObj?.chartSeries || dataObj?.series || [];
+            if (!dataObj || sourceSeries.length === 0) return;
 
             const idx = parseInt(selectEl.value || '0', 10);
             const chemName = dataObj.headers[idx] || 'Chemical';
             const unitSatuan = /cartridge/i.test(chemName) ? 'pcs' : 'kg';
 
-            let filtered = dataObj.series;
-            if (currentInvRange === '30d') filtered = dataObj.series.slice(-30);
-            else if (currentInvRange === '90d') filtered = dataObj.series.slice(-90);
+            let filtered = sourceSeries;
+            if (currentInvRange === '30d') filtered = sourceSeries.slice(-30);
+            else if (currentInvRange === '90d') filtered = sourceSeries.slice(-90);
 
             const labels = filtered.map(r => formatTanggalShort(parseInvDate(r.d)));
-            const stockVals = filtered.map(r => r.s[idx] ?? 0);
-            const arrivalVals = filtered.map(r => r.a[idx] ?? 0);
+            const stockVals = filtered.map(r => (r.hasStock === false) ? null : (r.s[idx] ?? 0));
 
-            const latestStock = stockVals[stockVals.length - 1] ?? 0;
-            const totalArrived = arrivalVals.reduce((a, b) => a + b, 0);
+            const supplierArrivals = filtered.map(r => {
+                const v = r.a?.[idx] ?? 0;
+                const bg = r.b?.[idx] || '';
+                return (bg === '' && v > 0) ? v : 0;
+            });
+            const returnArrivals = filtered.map(r => {
+                const v = r.a?.[idx] ?? 0;
+                const bg = r.b?.[idx] || '';
+                return (bg === 'green' && v !== 0) ? Math.abs(v) : 0;
+            });
+            const borrowedOut = filtered.map(r => {
+                const v = r.a?.[idx] ?? 0;
+                const bg = r.b?.[idx] || '';
+                return (bg === 'red' && v !== 0) ? -Math.abs(v) : 0;
+            });
+
+            const validStocksOnly = stockVals.filter(v => v !== null);
+            const latestStock = validStocksOnly.length > 0 ? validStocksOnly[validStocksOnly.length - 1] : 0;
+            const totalSupplierIn = supplierArrivals.reduce((a, b) => a + b, 0);
             const avgDaily = calcAvgDailyUsage30d(currentInvUnit, idx, chemName);
             const hopText = (avgDaily === null)
                 ? 'N/A (Stok Fisik)'
@@ -2223,7 +2352,7 @@
             summaryEl.innerHTML = '';
             addSummaryPill(summaryEl, `Sisa Stok Terakhir (${chemName})`, `${formatNum(latestStock)} ${unitSatuan}`, '#2563eb');
             addSummaryPill(summaryEl, 'Estimasi Ketahanan (HOP)', hopText, '#0d9488');
-            addSummaryPill(summaryEl, `Total Kedatangan (${filtered.length} Hari)`, `${formatNum(totalArrived)} ${unitSatuan}`, '#059669');
+            addSummaryPill(summaryEl, `Kedatangan Supplier (${filtered.length} Hari)`, `${formatNum(totalSupplierIn)} ${unitSatuan}`, '#059669');
             addSummaryPill(summaryEl, 'Rata-Rata Pakai (30 Hari)', avgDaily === null ? '-' : `${formatNum(avgDaily)} kg/hr`, null);
 
             const ctx = document.getElementById('chemInventoryChart').getContext('2d');
@@ -2241,17 +2370,36 @@
                             backgroundColor: 'rgba(37, 99, 235, 0.12)',
                             borderWidth: 2.5,
                             pointRadius: filtered.length > 45 ? 1.5 : 3.5,
+                            spanGaps: true,
                             fill: true,
                             tension: 0.25,
                             yAxisID: 'y'
                         },
                         {
                             type: 'bar',
-                            label: `Kedatangan / Masuk (${unitSatuan})`,
-                            data: arrivalVals,
+                            label: `Kedatangan Supplier (${unitSatuan})`,
+                            data: supplierArrivals,
                             backgroundColor: '#10b981',
                             borderRadius: 4,
-                            barPercentage: 0.6,
+                            barPercentage: 0.65,
+                            yAxisID: 'y'
+                        },
+                        {
+                            type: 'bar',
+                            label: `Pengembalian Pinjaman (${unitSatuan})`,
+                            data: returnArrivals,
+                            backgroundColor: '#0284c7',
+                            borderRadius: 4,
+                            barPercentage: 0.65,
+                            yAxisID: 'y'
+                        },
+                        {
+                            type: 'bar',
+                            label: `Stok Dipinjam / Keluar (${unitSatuan})`,
+                            data: borrowedOut,
+                            backgroundColor: '#f43f5e',
+                            borderRadius: 4,
+                            barPercentage: 0.65,
                             yAxisID: 'y'
                         }
                     ]
@@ -2265,7 +2413,9 @@
                         tooltip: {
                             callbacks: {
                                 label: function(context) {
-                                    return `${context.dataset.label}: ${formatNum(context.parsed.y)} ${unitSatuan}`;
+                                    const val = context.parsed.y;
+                                    if (val === null) return `${context.dataset.label}: Belum update stok`;
+                                    return `${context.dataset.label}: ${formatNum(val)} ${unitSatuan}`;
                                 }
                             }
                         }
@@ -2281,6 +2431,7 @@
                 }
             });
         }
+
 	    // ==================== LOGIKA TAB 3: KUALITAS AIR ====================
     function initWaterQualityTab() {
       const wq = globalWaterQuality;
