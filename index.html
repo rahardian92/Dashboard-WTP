@@ -521,6 +521,58 @@
         .grid-5 .card-body { padding: 14px; }
         .loan-row { background: #fffbeb; border-color: #fde68a; }
         .hop-loan { background: #fef3c7; color: #b45309; }
+		        /* CSS Khusus Tab 4: AI Analisis WTP */
+        .ai-hero-card {
+            background: linear-gradient(135deg, #1e1b4b, #312e81);
+            color: #ffffff;
+            border-radius: 12px;
+            padding: 20px 24px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .ai-hero-title { font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+        .ai-hero-sub { font-size: 13px; color: #c7d2fe; margin-top: 4px; max-width: 720px; }
+        .btn-ai-run {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            color: #ffffff;
+            border: 1px solid #60a5fa;
+            padding: 11px 20px;
+            border-radius: 8px;
+            font-size: 13.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .btn-ai-run:hover { background: #1d4ed8; transform: translateY(-1px); }
+        .btn-ai-run:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+        .ai-result-box {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 24px;
+            min-height: 220px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+        }
+        .ai-output-content { font-size: 14px; color: #1e293b; line-height: 1.7; }
+        .ai-output-content h3 {
+            font-size: 15.5px; font-weight: 700; color: #1e3a8a;
+            margin: 18px 0 8px 0; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0;
+        }
+        .ai-output-content h3:first-child { margin-top: 0; }
+        .ai-output-content ul { margin: 6px 0 12px 20px; }
+        .ai-output-content li { margin-bottom: 5px; }
+        .ai-spinner {
+            display: inline-block; width: 16px; height: 16px;
+            border: 2.5px solid #cbd5e1; border-top-color: #2563eb;
+            border-radius: 50%; animation: spin 0.8s linear infinite; vertical-align: middle; margin-right: 8px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
     </style>
 </head>
 <body>
@@ -550,6 +602,7 @@
             <button id="nav-tab-water" onclick="switchMainTab('water')" class="tab-btn active">1. Produksi &amp; Pemakaian Air</button>
             <button id="nav-tab-chem" onclick="switchMainTab('chem')" class="tab-btn">2. Stok Bahan Kimia</button>
             <button id="nav-tab-quality" onclick="switchMainTab('quality')" class="tab-btn">3. Kualitas Air</button>
+			<button id="nav-tab-ai" onclick="switchMainTab('ai')" class="tab-btn">4. AI Analisis WTP</button>
         </div>
     </div>
 </nav>
@@ -976,6 +1029,30 @@
       </div>
       <div style="position:relative; height:300px; width:100%;">
         <canvas id="wqTrendChart"></canvas>
+      </div>
+    </div>
+  </div>
+	  <!-- ==================== TAB 4: AI ANALISIS WTP ==================== -->
+  <div id="tab-ai" class="hidden">
+    <div class="ai-hero-card">
+      <div>
+        <div class="ai-hero-title">Asisten Analisis Operasional WTP (Gemini AI)</div>
+        <div class="ai-hero-sub">
+          Menganalisis otomatis lintas data: tren produksi &amp; RO, stok &amp; pinjaman bahan kimia, serta parameter kualitas air Out of Spec 3 hari terakhir.
+        </div>
+      </div>
+      <button id="btn-run-ai" class="btn-ai-run" onclick="runWtpAiAnalysis()">Analisis Kondisi Sekarang</button>
+    </div>
+
+    <div class="ai-result-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid #f1f5f9;">
+        <span style="font-size:12px; font-weight:700; color:#475569; text-transform:uppercase;">Hasil Evaluasi &amp; Rekomendasi Teknis</span>
+        <span id="ai-timestamp" style="font-size:12px; color:#64748b;">Belum dijalankan</span>
+      </div>
+      <div id="ai-output" class="ai-output-content">
+        <div style="color:#64748b; text-align:center; padding:32px 12px;">
+          Klik tombol <strong>"Analisis Kondisi Sekarang"</strong> di atas untuk merangkum seluruh data dashboard dan mendapatkan analisis akar masalah serta rekomendasi tindakan.
+        </div>
       </div>
     </div>
   </div>
@@ -1994,29 +2071,22 @@
         }
         // ================= LOGIKA TAB 2: STOK BAHAN KIMIA =================
        function switchMainTab(tabName) {
-  const tabWater = document.getElementById('tab-water');
-  const tabChem = document.getElementById('tab-chem');
-  const tabQuality = document.getElementById('tab-quality');
-  const btnWater = document.getElementById('nav-tab-water');
-  const btnChem = document.getElementById('nav-tab-chem');
-  const btnQuality = document.getElementById('nav-tab-quality');
+  const tabs = ['water', 'chem', 'quality', 'ai'];
+  tabs.forEach(t => {
+    const el = document.getElementById('tab-' + t);
+    const btn = document.getElementById('nav-tab-' + t);
+    if (el) el.classList.add('hidden');
+    if (btn) btn.classList.remove('active');
+  });
 
-  [tabWater, tabChem, tabQuality].forEach(el => { if (el) el.classList.add('hidden'); });
-  [btnWater, btnChem, btnQuality].forEach(el => { if (el) el.classList.remove('active'); });
+  const activeEl = document.getElementById('tab-' + tabName);
+  const activeBtn = document.getElementById('nav-tab-' + tabName);
+  if (activeEl) activeEl.classList.remove('hidden');
+  if (activeBtn) activeBtn.classList.add('active');
 
-  if (tabName === 'water') {
-    tabWater.classList.remove('hidden');
-    btnWater.classList.add('active');
-  } else if (tabName === 'chem') {
-    tabChem.classList.remove('hidden');
-    btnChem.classList.add('active');
-  } else if (tabName === 'quality') {
-    tabQuality.classList.remove('hidden');
-    btnQuality.classList.add('active');
-    if (wqChartInstance) wqChartInstance.resize();
-  }
+  if (tabName === 'quality' && wqChartInstance) wqChartInstance.resize();
 }
-
+		
         function parseInvDate(dStr) {
             if (!dStr) return null;
             const p = String(dStr).split('-');
@@ -2580,6 +2650,97 @@
         }
       });
     }
+// ==================== LOGIKA TAB 4: AI ANALISIS WTP ====================
+function buildWtpSummaryPayload() {
+  const rwLast = globalRawData.length ? globalRawData[globalRawData.length - 1] : null;
+  const dmLast = globalDeminData.length ? globalDeminData[globalDeminData.length - 1] : null;
+  const rw7 = globalRawData.slice(-7);
+  const dm7 = globalDeminData.slice(-7);
+
+  const avg = (arr) => arr.length ? +(arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(2) : 0;
+
+  // 1. Ringkasan Produksi & Level Tangki
+  const produksi = {
+    tanggalTerakhir: rwLast ? formatTanggalID(rwLast.date) : '-',
+    rawWaterTerakhir_m3: rwLast ? rwLast.value : 0,
+    rawWaterAvg7Hari_m3: avg(rw7.map(d => d.value)),
+    deminWaterTerakhir_m3: dmLast ? dmLast.value : 0,
+    deminWaterAvg7Hari_m3: avg(dm7.map(d => d.value)),
+    roRecovery_pct: document.getElementById('ro-rec-val')?.textContent || '-',
+    roSaltReject_pct: document.getElementById('ro-sr-val')?.textContent || '-',
+    stokTangki: {
+      ipA: document.getElementById('stk-ipa-val')?.textContent || '-',
+      ipB: document.getElementById('stk-ipb-val')?.textContent || '-',
+      deminTankA: document.getElementById('stk-tka-val')?.textContent || '-',
+      deminTankB: document.getElementById('stk-tkb-val')?.textContent || '-'
+    }
+  };
+
+  // 2. Ringkasan Stok Kimia Kritis & Dipinjam
+  const peringatanStok = document.getElementById('inv-warn-list')?.innerText || 'Aman';
+  const stokDipinjam = document.getElementById('inv-loan-list')?.innerText || 'Tidak ada';
+
+  // 3. Ringkasan Kualitas Air Out of Spec (3 Hari Terakhir)
+  const wqOos = globalWaterQuality?.outOfSpec || {};
+  const kualitasAirOutOfSpec = {
+    pretreatmentDanRO: wqOos.pretreat || [],
+    deminMixedBed: wqOos.demin || [],
+    internalTreatmentBoiler: wqOos.internal || []
+  };
+
+  return { produksi, peringatanStok, stokDipinjam, kualitasAirOutOfSpec };
+}
+
+function formatAiMarkdown(text) {
+  return text
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/^### (.*$)/gim, '<h3>$1</h3>')
+    .replace(/^## (.*$)/gim, '<h3>$1</h3>')
+    .replace(/^\d+\.\s+\*\*(.*?)\*\*/gim, '<h3>$1</h3>')
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/^\* (.*$)/gim, '<li>$1</li>')
+    .replace(/^- (.*$)/gim, '<li>$1</li>')
+    .replace(/\n{2,}/g, '<br><br>')
+    .replace(/\n/g, '<br>');
+}
+
+async function runWtpAiAnalysis() {
+  const btn = document.getElementById('btn-run-ai');
+  const outEl = document.getElementById('ai-output');
+  const timeEl = document.getElementById('ai-timestamp');
+
+  if (globalRawData.length === 0 && !globalWaterQuality) {
+    outEl.innerHTML = '<div style="color:#b91c1c;">Data dashboard belum selesai dimuat. Tunggu beberapa detik lalu coba lagi.</div>';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Menganalisis Data...';
+  outEl.innerHTML = '<div style="padding:24px; color:#1e40af;"><span class="ai-spinner"></span>Gemini AI sedang mengevaluasi data produksi, stok kimia, dan kualitas air...</div>';
+
+  try {
+    const summaryData = buildWtpSummaryPayload();
+    const response = await fetch(GAS_WEBAPP_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'analyzeWTP', summaryData: summaryData })
+    });
+
+    const json = await response.json();
+    if (json.status === 'success') {
+      outEl.innerHTML = formatAiMarkdown(json.analysis);
+      const now = new Date();
+      timeEl.textContent = 'Dianalisis pada: ' + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WITA';
+    } else {
+      throw new Error(json.message || 'Terjadi kesalahan pada server AI.');
+    }
+  } catch (err) {
+    outEl.innerHTML = `<div style="color:#b91c1c; background:#fef2f2; padding:14px; border-radius:8px; border:1px solid #fecaca;"><strong>Gagal menjalankan analisis AI:</strong> ${err.message}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Analisis Ulang';
+  }
+}
     </script>
 </body>
 </html>
