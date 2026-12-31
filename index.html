@@ -582,8 +582,8 @@
             <div class="brand">
                 <div class="brand-icon">WTP</div>
                 <div>
-                    <h1>WTP LAB 2026</h1>
-                    <p>Sistem Monitoring Produksi & Kualitas Air</p>
+                    <h1 id="brand-title">WTP LAB</h1>
+                    <p>Sistem Monitoring Produksi &amp; Kualitas Air</p>
                 </div>
             </div>
 
@@ -593,6 +593,9 @@
                     <div class="sync-text-muted">Update Terakhir: <span id="last-sync" class="sync-time">Memuat data...</span></div>
                     <div class="sync-text-sub">Auto-refresh dalam: <span id="countdown" class="countdown-time">10:00</span></div>
                 </div>
+                <select id="year-selector" onchange="onYearChange()" title="Pilih Tahun Data" style="background:#0f172a; color:#ffffff; border:1px solid #475569; border-radius:6px; padding:5px 8px; font-size:12px; font-weight:700; cursor:pointer;">
+                    <option value="">Memuat...</option>
+                </select>
                 <button onclick="fetchAllData()" class="btn-refresh" title="Tarik Data Sekarang">Refresh</button>
             </div>
         </div>
@@ -1741,13 +1744,41 @@
             });
         }
 
+                let selectedYear = '';
+
+        function onYearChange() {
+            const sel = document.getElementById('year-selector');
+            selectedYear = sel ? sel.value : '';
+            document.getElementById('custom-start').value = '';
+            document.getElementById('custom-end').value = '';
+            document.getElementById('chem-custom-start').value = '';
+            document.getElementById('chem-custom-end').value = '';
+            fetchAllData();
+        }
+
+        function updateYearDropdown(availableYears, activeYear) {
+            const sel = document.getElementById('year-selector');
+            const titleEl = document.getElementById('brand-title');
+            if (titleEl && activeYear) titleEl.textContent = 'WTP LAB ' + activeYear;
+            if (!sel || !Array.isArray(availableYears)) return;
+
+            sel.innerHTML = availableYears.slice().reverse().map(yr =>
+                `<option value="${yr}" ${yr === activeYear ? 'selected' : ''}>Tahun ${yr}</option>`
+            ).join('');
+            selectedYear = activeYear;
+        }
+
         async function fetchAllData() {
             const errorBanner = document.getElementById('error-banner');
             errorBanner.classList.remove('show');
             const startTime = performance.now();
 
             try {
-                const payload = await fetchFromAppsScript(GAS_WEBAPP_URL);
+                const targetUrl = selectedYear ? `${GAS_WEBAPP_URL}?year=${selectedYear}` : GAS_WEBAPP_URL;
+                const payload = await fetchFromAppsScript(targetUrl);
+                if (payload.availableYears && payload.activeYear) {
+                    updateYearDropdown(payload.availableYears, payload.activeYear);
+                }
 
                 globalRawData = hydrateSeries(payload.rawWater);
                 globalDeminData = hydrateSeries(payload.deminWater);
